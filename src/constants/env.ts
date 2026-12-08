@@ -2,7 +2,8 @@ import Constants from 'expo-constants';
 
 export type AppEnvironment = 'development' | 'preview' | 'production';
 
-export const AIMALL_API = 'https://aimall24.com/api';
+export const AIMALL_API =
+  'https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api';
 export const AIMALL_ASSET_BASE_URL = 'https://aimall24.com';
 
 const ENV_API_URLS: Record<AppEnvironment, string> = {

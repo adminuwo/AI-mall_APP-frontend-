@@ -15,19 +15,19 @@ const ENV_SETTINGS: Record<
   development: {
     nameSuffix: ' (Dev)',
     bundleSuffix: '',
-    defaultApiUrl: 'https://aimall24.com/api',
+    defaultApiUrl: 'https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api',
     enableDebugLogs: true,
   },
   preview: {
     nameSuffix: ' (Preview)',
     bundleSuffix: '',
-    defaultApiUrl: 'https://aimall24.com/api',
+    defaultApiUrl: 'https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api',
     enableDebugLogs: true,
   },
   production: {
     nameSuffix: '',
     bundleSuffix: '',
-    defaultApiUrl: 'https://aimall24.com/api',
+    defaultApiUrl: 'https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api',
     enableDebugLogs: false,
   },
 };

@@ -55,20 +55,20 @@ function withAndroidBuildVariants(config) {
             versionNameSuffix "-dev"
             resValue "string", "app_name", "AI MALL (Dev)"
             buildConfigField "String", "APP_ENV", "\\"development\\""
-            buildConfigField "String", "API_BASE_URL", "\\"\${System.getenv('DEV_API_BASE_URL') ?: 'https://aimall24.com/api'}\\""
+            buildConfigField "String", "API_BASE_URL", "\\"\${System.getenv('DEV_API_BASE_URL') ?: 'https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api'}\\""
         }
         preview {
             dimension "environment"
             versionNameSuffix "-preview"
             resValue "string", "app_name", "AI MALL (Preview)"
             buildConfigField "String", "APP_ENV", "\\"preview\\""
-            buildConfigField "String", "API_BASE_URL", "\\"\${System.getenv('PREVIEW_API_BASE_URL') ?: 'https://aimall24.com/api'}\\""
+            buildConfigField "String", "API_BASE_URL", "\\"\${System.getenv('PREVIEW_API_BASE_URL') ?: 'https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api'}\\""
         }
         production {
             dimension "environment"
             resValue "string", "app_name", "AI MALL"
             buildConfigField "String", "APP_ENV", "\\"production\\""
-            buildConfigField "String", "API_BASE_URL", "\\"\${System.getenv('PROD_API_BASE_URL') ?: 'https://aimall24.com/api'}\\""
+            buildConfigField "String", "API_BASE_URL", "\\"\${System.getenv('PROD_API_BASE_URL') ?: 'https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api'}\\""
         }
     }`;
 

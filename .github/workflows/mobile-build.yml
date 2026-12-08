@@ -129,13 +129,13 @@ jobs:
         run: |
           case "${{ needs.prepare.outputs.env_key }}" in
             development)
-              API_URL="${DEV_API_BASE_URL:-https://aimall24.com/api}"
+              API_URL="${DEV_API_BASE_URL:-https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api}"
               ;;
             preview)
-              API_URL="${PREVIEW_API_BASE_URL:-https://aimall24.com/api}"
+              API_URL="${PREVIEW_API_BASE_URL:-https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api}"
               ;;
             production)
-              API_URL="${PROD_API_BASE_URL:-https://aimall24.com/api}"
+              API_URL="${PROD_API_BASE_URL:-https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api}"
               ;;
           esac
           echo "API_BASE_URL=$API_URL" >> "$GITHUB_ENV"
@@ -236,13 +236,13 @@ jobs:
         run: |
           case "${{ needs.prepare.outputs.env_key }}" in
             development)
-              API_URL="${DEV_API_BASE_URL:-https://aimall24.com/api}"
+              API_URL="${DEV_API_BASE_URL:-https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api}"
               ;;
             preview)
-              API_URL="${PREVIEW_API_BASE_URL:-https://aimall24.com/api}"
+              API_URL="${PREVIEW_API_BASE_URL:-https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api}"
               ;;
             production)
-              API_URL="${PROD_API_BASE_URL:-https://aimall24.com/api}"
+              API_URL="${PROD_API_BASE_URL:-https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api}"
               ;;
           esac
           echo "API_BASE_URL=$API_URL" >> "$GITHUB_ENV"
