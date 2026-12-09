@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { LogBox, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -11,10 +11,20 @@ import { DeviceFolderPermissionHost } from '../components/DeviceFolderPermission
 import { FloatingNotificationHost } from '../components/FloatingNotificationHost';
 import { ThemedAlertHost } from '../components/ThemedAlertModal';
 import { AuthProvider } from '../context/AuthContext';
+import { LanguageProvider, useLanguage } from '../context/LanguageContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { dismissKeyboardOnOutsideTap } from '../utils/keyboardDismiss';
 
 LogBox.ignoreAllLogs(true);
+
+const splashScreenModule = requireOptionalNativeModule('ExpoSplashScreen')
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require('expo-splash-screen') as typeof import('expo-splash-screen'))
+  : null;
+
+if (splashScreenModule) {
+  void splashScreenModule.preventAutoHideAsync().catch(() => {});
+}
 
 if (requireOptionalNativeModule('ExpoWebBrowser')) {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -25,7 +35,14 @@ if (requireOptionalNativeModule('ExpoWebBrowser')) {
 function RootNavigator() {
   const { width } = useWindowDimensions();
   const { colors } = useTheme();
+  const { t } = useLanguage();
   const drawerWidth = Math.min(width * 0.78, 320);
+
+  useEffect(() => {
+    if (splashScreenModule) {
+      void splashScreenModule.hideAsync().catch(() => {});
+    }
+  }, []);
 
   return (
     <>
@@ -48,43 +65,43 @@ function RootNavigator() {
         <Drawer.Screen
           name="index"
           options={{
-            drawerLabel: 'Chat',
+            drawerLabel: t('chat'),
             title: 'AISA™ Chat',
           }}
         />
         <Drawer.Screen
           name="marketplace"
           options={{
-            drawerLabel: 'Marketplace',
-            title: 'AI MALL Marketplace',
+            drawerLabel: t('marketplace'),
+            title: t('marketplaceTitle'),
           }}
         />
         <Drawer.Screen
           name="tasks"
           options={{
-            drawerLabel: 'Tasks & Reminders',
-            title: 'Tasks & Reminders',
+            drawerLabel: t('tasksReminders'),
+            title: t('tasksReminders'),
           }}
         />
         <Drawer.Screen
           name="notifications"
           options={{
-            drawerLabel: 'Notifications',
-            title: 'Notifications',
+            drawerLabel: t('notifications'),
+            title: t('notifications'),
           }}
         />
         <Drawer.Screen
           name="help"
           options={{
-            drawerLabel: 'Help & Support',
-            title: 'Help & Support',
+            drawerLabel: t('helpSupport'),
+            title: t('helpSupport'),
           }}
         />
         <Drawer.Screen
           name="profile"
           options={{
-            drawerLabel: 'Profile',
-            title: 'Profile & Settings',
+            drawerLabel: t('profileSettings'),
+            title: t('profileSettings'),
           }}
         />
         <Drawer.Screen
@@ -129,9 +146,11 @@ export default function RootLayout() {
     >
       <SafeAreaProvider>
         <AuthProvider>
-          <ThemeProvider>
-            <RootNavigator />
-          </ThemeProvider>
+          <LanguageProvider>
+            <ThemeProvider>
+              <RootNavigator />
+            </ThemeProvider>
+          </LanguageProvider>
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

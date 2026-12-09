@@ -11,6 +11,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { usePathname } from 'expo-router';
 import { COLORS } from '../constants/theme';
+import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { AiMallLogo } from './AiMallLogo';
 import { AisaLogo } from './AisaLogo';
@@ -32,6 +33,7 @@ export function LoginRequiredModal({
   onSignIn,
 }: LoginRequiredModalProps) {
   const { colors } = useTheme();
+  const { t } = useLanguage();
   const pathname = usePathname();
   const isMarketplace = pathname === '/marketplace';
   return (
@@ -63,10 +65,11 @@ export function LoginRequiredModal({
                 {isMarketplace ? <AiMallLogo size={46} /> : <AisaLogo size={52} />}
               </View>
 
-              <Text style={[styles.title, { color: colors.textDark }]}>Sign in to AISA™</Text>
+              <Text style={[styles.title, { color: colors.textDark }]}>
+                {t('signInModalTitle')}
+              </Text>
               <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-                Please sign in to {actionLabel}. Guests can browse freely, and
-                signing in unlocks full AI chat &amp; agent actions.
+                {t('signInModalSubtitle')}
               </Text>
 
               <TouchableOpacity
@@ -83,7 +86,7 @@ export function LoginRequiredModal({
                   style={styles.primaryBtn}
                 >
                   <Ionicons name="log-in-outline" size={18} color="#FFFFFF" />
-                  <Text style={styles.primaryBtnText}>Sign In</Text>
+                  <Text style={styles.primaryBtnText}>{t('signIn')}</Text>
                 </LinearGradient>
               </TouchableOpacity>
 
@@ -97,7 +100,9 @@ export function LoginRequiredModal({
                 accessibilityRole="button"
                 accessibilityLabel="Maybe Later"
               >
-                <Text style={[styles.secondaryBtnText, { color: colors.textMuted }]}>Maybe Later</Text>
+                <Text style={[styles.secondaryBtnText, { color: colors.textMuted }]}>
+                  {t('maybeLater')}
+                </Text>
               </TouchableOpacity>
             </LinearGradient>
       </View>

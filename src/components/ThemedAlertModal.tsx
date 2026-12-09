@@ -14,6 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { usePathname } from 'expo-router';
 import { COLORS } from '../constants/theme';
+import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { AiMallLogo } from './AiMallLogo';
 import { AisaLogo } from './AisaLogo';
@@ -36,7 +37,16 @@ function isErrorTitle(title: string): boolean {
     lower.includes('error') ||
     lower.includes('failed') ||
     lower.includes('mismatch') ||
-    lower.includes('invalid')
+    lower.includes('invalid') ||
+    lower.includes('त्रुटि') ||
+    lower.includes('त्रुटी') ||
+    lower.includes('अमान्य') ||
+    lower.includes('अवैध') ||
+    lower.includes('خطأ') ||
+    lower.includes('erreur') ||
+    lower.includes('fehler') ||
+    lower.includes('ошибка') ||
+    lower.includes('erro')
   );
 }
 
@@ -46,6 +56,7 @@ function isErrorTitle(title: string): boolean {
  */
 export function ThemedAlertHost() {
   const { colors } = useTheme();
+  const { t } = useLanguage();
   const pathname = usePathname();
   const isMarketplace = pathname === '/marketplace';
   const [alertState, setAlertState] = useState<AlertState | null>(null);
@@ -142,7 +153,8 @@ export function ThemedAlertHost() {
                 {alertState.buttons.map((btn, idx) => {
                   const isCancel = btn.style === 'cancel';
                   const isDestructive = btn.style === 'destructive';
-                  const label = btn.text || 'OK';
+                  const rawLabel = btn.text;
+                  const label = !rawLabel || rawLabel === 'OK' ? t('okBtn') : rawLabel;
 
                   if (isCancel) {
                     return (

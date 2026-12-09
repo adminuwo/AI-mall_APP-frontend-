@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '../constants/env';
-import { apiClient, resolveAssetUrl } from './apiClient';
+import { apiClient, getAuthToken, resolveAssetUrl } from './apiClient';
 import { getStoredUser } from './secureStorage';
 
 export interface ApiAgent {
@@ -184,7 +184,7 @@ export async function getMyAgents(): Promise<NormalizedAgent[]> {
  */
 export const aibizApi = {
   async getOverview<T = unknown>(): Promise<T> {
-    const { data } = await apiClient.get<T>('/aibiz');
+    const { data } = await apiClient.get<T>('/aibiz/history');
     return data;
   },
   async post<T = unknown, B = Record<string, unknown>>(
@@ -248,10 +248,13 @@ export async function getChatSessionMessages(sessionId: string): Promise<{
 
 export interface ChatApiPayload {
   content: string;
+  displayContent?: string;
   message?: string;
   sessionId?: string | null;
   history?: Array<{ role: 'user' | 'assistant'; content: string }>;
   agentId?: string;
+  language?: string;
+  systemInstruction?: string;
   image?: Array<{ mimeType: string; base64Data: string }>;
   document?: Array<{ name?: string; mimeType: string; base64Data: string }>;
 }
@@ -284,12 +287,24 @@ export async function sendChatMessage(
     payload.sessionId ||
     `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
+  const cleanUserText = (payload.displayContent ?? payload.content).trim();
+  const explicitLang = payload.language?.trim();
+  const shouldInjectLangHint =
+    Boolean(explicitLang) &&
+    explicitLang!.toLowerCase() !== 'english' &&
+    !payload.content.toLowerCase().includes(`reply in ${explicitLang!.toLowerCase()}`);
+  const effectivePrompt = shouldInjectLangHint
+    ? `${payload.content}\n\n(Please reply in ${explicitLang})`
+    : payload.content;
+
   const { data } = await apiClient.post<ChatApiResponse | string>('/chat', {
-    content: payload.content,
-    message: payload.message ?? payload.content,
+    content: effectivePrompt,
+    message: effectivePrompt,
     history: payload.history ?? [],
     sessionId: sid,
     ...(payload.agentId ? { agentId: payload.agentId } : {}),
+    ...(payload.language ? { language: payload.language } : {}),
+    ...(payload.systemInstruction ? { systemInstruction: payload.systemInstruction } : {}),
     ...(payload.image?.length ? { image: payload.image } : {}),
     ...(payload.document?.length ? { document: payload.document } : {}),
   });
@@ -311,7 +326,7 @@ export async function sendChatMessage(
       : `ai_${Date.now()}`;
   const userMsgId = `user_${Date.now()}`;
   const sessionTitle =
-    payload.content.trim().slice(0, 42) || 'New Chat';
+    cleanUserText.slice(0, 42) || 'New Chat';
 
   // Persist both user prompt and AI reply only when Chat Conversation History is enabled
   try {
@@ -326,7 +341,7 @@ export async function sendChatMessage(
         message: {
           id: userMsgId,
           role: 'user',
-          content: payload.content,
+          content: cleanUserText,
           timestamp: Date.now(),
         },
       });
@@ -489,7 +504,7 @@ function buildSubEndpoint(base: string, subPath = ''): string {
 export const voiceApi = {
   async process<T = unknown>(
     body: Record<string, unknown>,
-    subPath = ''
+    subPath = '/transcribe'
   ): Promise<T> {
     const { data } = await apiClient.post<T>(
       buildSubEndpoint('/voice', subPath),
@@ -534,12 +549,49 @@ export const voiceApi = {
 
     return this.transcribeAudioBase64(audioBase64, mimeType, fileName, language);
   },
+  async synthesizeSpeechDataUri(
+    text: string,
+    languageCode = 'en-IN'
+  ): Promise<string> {
+    const base = API_BASE_URL.replace(/\/+$/, '');
+    const token = getAuthToken();
+    const res = await fetch(`${base}/voice/synthesize`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        text: text.slice(0, 2500),
+        languageCode,
+        gender: 'FEMALE',
+      }),
+    });
+
+    if (!res.ok) {
+      throw new Error(`TTS failed (HTTP ${res.status})`);
+    }
+
+    const blob = await res.blob();
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          resolve(reader.result);
+        } else {
+          reject(new Error('Failed to decode synthesized speech.'));
+        }
+      };
+      reader.onerror = () => reject(new Error('Failed to read synthesized speech.'));
+      reader.readAsDataURL(blob);
+    });
+  },
 };
 
 export const imageApi = {
   async generate<T = unknown>(
     body: Record<string, unknown>,
-    subPath = ''
+    subPath = '/generate'
   ): Promise<T> {
     const { data } = await apiClient.post<T>(
       buildSubEndpoint('/image', subPath),
@@ -552,7 +604,7 @@ export const imageApi = {
 export const videoApi = {
   async generate<T = unknown>(
     body: Record<string, unknown>,
-    subPath = ''
+    subPath = '/generate'
   ): Promise<T> {
     const { data } = await apiClient.post<T>(
       buildSubEndpoint('/video', subPath),
@@ -565,7 +617,7 @@ export const videoApi = {
 export const pdfApi = {
   async analyze<T = unknown>(
     body: Record<string, unknown>,
-    subPath = ''
+    subPath = '/analyze'
   ): Promise<T> {
     const { data } = await apiClient.post<T>(
       buildSubEndpoint('/pdf', subPath),

@@ -17,6 +17,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { AiMallLogo } from '../components/AiMallLogo';
 import { AppTextInput as TextInput } from '../components/AppTextInput';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 
 const OTP_LENGTH = 6;
@@ -29,6 +30,7 @@ const OTP_LENGTH = 6;
 export default function ResetPasswordScreen() {
   const { isAuthenticated, forgotPassword, resetPasswordWithOtp } = useAuth();
   const { colors } = useTheme();
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ from?: string }>();
   const [step, setStep] = useState<'email' | 'verify'>('email');
   const [email, setEmail] = useState('');
@@ -47,10 +49,7 @@ export default function ResetPasswordScreen() {
   const handleSendOtp = async (isResend = false) => {
     const trimmed = email.trim();
     if (!trimmed) {
-      Alert.alert(
-        'Email Required',
-        'Please enter your registered email address.'
-      );
+      Alert.alert(t('emailRequiredTitle'), t('emailRequiredMsg'));
       return;
     }
     try {
@@ -58,12 +57,12 @@ export default function ResetPasswordScreen() {
       const message = await forgotPassword(trimmed);
       setStep('verify');
       if (isResend) {
-        Alert.alert('OTP Resent', message);
+        Alert.alert(t('otpResentTitle'), message);
       }
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Could not send reset OTP.';
-      Alert.alert('Reset Error', msg);
+      Alert.alert(t('resetErrorTitle'), msg);
     } finally {
       setSubmitting(false);
     }
@@ -112,18 +111,15 @@ export default function ResetPasswordScreen() {
   const handleUpdatePassword = async () => {
     const otp = otpDigits.join('');
     if (otp.length !== OTP_LENGTH) {
-      Alert.alert('Invalid Code', 'Please enter the full 6-digit OTP code.');
+      Alert.alert(t('invalidCodeTitle'), t('invalidCodeMsg'));
       return;
     }
     if (newPassword.length < 6) {
-      Alert.alert(
-        'Weak Password',
-        'New password must be at least 6 characters.'
-      );
+      Alert.alert(t('weakPasswordTitle'), t('passwordMin6Msg'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      Alert.alert('Mismatch', 'Passwords do not match.');
+      Alert.alert(t('mismatchTitle'), t('passwordsDoNotMatchMsg'));
       return;
     }
 
@@ -134,13 +130,13 @@ export default function ResetPasswordScreen() {
         otp,
         newPassword,
       });
-      Alert.alert('Success', message, [
-        { text: 'Log In', onPress: () => router.replace('/login') },
+      Alert.alert(t('successTitle'), message, [
+        { text: t('signInBtn'), onPress: () => router.replace('/login') },
       ]);
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Unable to update password.';
-      Alert.alert('Verification Error', msg);
+      Alert.alert(t('verificationErrorTitle'), msg);
     } finally {
       setSubmitting(false);
     }
@@ -195,17 +191,16 @@ export default function ResetPasswordScreen() {
                 <View style={styles.centerHeader}>
                   <AiMallLogo size={58} />
                   <Text style={[styles.title, { color: colors.textDark }]}>
-                    Reset Password
+                    {t('resetPassword')}
                   </Text>
                   <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-                    Enter your registered email address to receive a 6-digit OTP
-                    code.
+                    {t('resetPasswordPrompt')}
                   </Text>
                 </View>
 
                 <View style={styles.formSection}>
                   <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>
-                    EMAIL ADDRESS
+                    {t('emailAddress')}
                   </Text>
                   <View
                     style={[
@@ -225,7 +220,7 @@ export default function ResetPasswordScreen() {
                     <TextInput
                       value={email}
                       onChangeText={setEmail}
-                      placeholder="Enter your email"
+                      placeholder={t('enterYourEmail')}
                       placeholderTextColor={colors.textSubtle}
                       keyboardType="email-address"
                       autoCapitalize="none"
@@ -249,7 +244,7 @@ export default function ResetPasswordScreen() {
                         <ActivityIndicator color="#FFFFFF" />
                       ) : (
                         <>
-                          <Text style={styles.ctaText}>SEND OTP CODE</Text>
+                          <Text style={styles.ctaText}>{t('sendOtpCode')}</Text>
                           <Ionicons
                             name="arrow-forward"
                             size={16}
@@ -266,20 +261,20 @@ export default function ResetPasswordScreen() {
                 <View style={styles.centerHeader}>
                   <AiMallLogo size={54} />
                   <Text style={[styles.title, { color: colors.textDark }]}>
-                    Enter Verification Code
+                    {t('enterVerificationCode')}
                   </Text>
                   <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-                    We sent a 6-digit code to{'\n'}
+                    {t('resetOtpSentPrefix')}{'\n'}
                     <Text style={[styles.emailHighlight, { color: colors.textDark }]}>
                       {email.trim()}.
                     </Text>
-                    {'\n'}Enter the code below along with your new password.
+                    {'\n'}{t('resetOtpSentInstruction')}
                   </Text>
                 </View>
 
                 <View style={styles.formSection}>
                   <Text style={[styles.otpSectionLabel, { color: colors.textMuted }]}>
-                    6-DIGIT VERIFICATION CODE (FROM EMAIL)
+                    {t('resetOtpBoxLabel')}
                   </Text>
 
                   <View style={styles.otpRow}>
@@ -316,11 +311,11 @@ export default function ResetPasswordScreen() {
                   </View>
 
                   <Text style={[styles.otpHelper, { color: colors.textMuted }]}>
-                    Check your email inbox or spam folder for the 6-digit code.
+                    {t('resetOtpSpamHint')}
                   </Text>
 
                   <Text style={[styles.verifyLabel, { color: colors.textMuted }]}>
-                    NEW PASSWORD
+                    {t('newPasswordLabel')}
                   </Text>
                   <View
                     style={[
@@ -340,7 +335,7 @@ export default function ResetPasswordScreen() {
                     <TextInput
                       value={newPassword}
                       onChangeText={setNewPassword}
-                      placeholder="Enter new password (min. 6 chars)"
+                      placeholder={t('enterNewPasswordPlaceholder')}
                       placeholderTextColor={colors.textSubtle}
                       secureTextEntry={!showNewPassword}
                       style={[styles.textInput, { color: colors.textDark }]}
@@ -365,7 +360,7 @@ export default function ResetPasswordScreen() {
                       { color: colors.textMuted },
                     ]}
                   >
-                    CONFIRM NEW PASSWORD
+                    {t('confirmNewPasswordLabel')}
                   </Text>
                   <View
                     style={[
@@ -385,7 +380,7 @@ export default function ResetPasswordScreen() {
                     <TextInput
                       value={confirmPassword}
                       onChangeText={setConfirmPassword}
-                      placeholder="Re-enter new password"
+                      placeholder={t('reenterNewPasswordPlaceholder')}
                       placeholderTextColor={colors.textSubtle}
                       secureTextEntry={!showConfirmPassword}
                       style={[styles.textInput, { color: colors.textDark }]}
@@ -422,7 +417,7 @@ export default function ResetPasswordScreen() {
                       ) : (
                         <>
                           <Text style={styles.updateBtnText}>
-                            Update Password
+                            {t('updatePasswordBtn')}
                           </Text>
                           <Ionicons
                             name="checkmark-circle-outline"
@@ -442,7 +437,7 @@ export default function ResetPasswordScreen() {
                     >
                       <Ionicons name="refresh" size={14} color={colors.primaryText} />
                       <Text style={[styles.resendText, { color: colors.primaryText }]}>
-                        Resend Code
+                        {t('resendCode')}
                       </Text>
                     </TouchableOpacity>
 
@@ -453,7 +448,7 @@ export default function ResetPasswordScreen() {
                       }}
                     >
                       <Text style={[styles.changeEmailText, { color: colors.textDark }]}>
-                        Change Email?
+                        {t('changeEmailQ')}
                       </Text>
                     </TouchableOpacity>
                   </View>

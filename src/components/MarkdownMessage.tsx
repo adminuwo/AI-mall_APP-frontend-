@@ -1,12 +1,12 @@
 import React from 'react';
 import {
   Linking,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { ThemePalette } from '../context/ThemeContext';
+import { HorizontalSlideScrollView } from './HorizontalSlideBar';
 
 interface MarkdownMessageProps {
   text: string;
@@ -162,11 +162,11 @@ export function MarkdownMessage({
             },
           ]}
         >
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <HorizontalSlideScrollView barStyle={{ marginTop: 6 }}>
             <Text style={[styles.codeText, { color: colors.textDark }]}>
               {codeBody}
             </Text>
-          </ScrollView>
+          </HorizontalSlideScrollView>
         </View>
       );
       return;
@@ -211,11 +211,10 @@ export function MarkdownMessage({
         }
 
         renderedBlocks.push(
-          <ScrollView
+          <HorizontalSlideScrollView
             key={`tbl-${blockIdx}-${i}`}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.tableScroll}
+            wrapperStyle={styles.tableScroll}
+            barStyle={{ marginTop: 6 }}
           >
             <View
               style={[
@@ -274,7 +273,7 @@ export function MarkdownMessage({
                 </View>
               ))}
             </View>
-          </ScrollView>
+          </HorizontalSlideScrollView>
         );
         i = j;
         continue;

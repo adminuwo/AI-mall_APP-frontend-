@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
-import Constants from 'expo-constants';
 import { API_BASE_URL, ASSET_BASE_URL } from '../constants/env';
+import { getCurrentDeviceLabel } from '../utils/deviceInfo';
 import {
   clearStoredAuthToken,
   getOrCreateDeviceFingerprint,
@@ -11,14 +11,6 @@ import {
 
 let authToken: string | null = null;
 let unauthorizedHandler: (() => void) | null = null;
-
-function getDeviceLabelHeader(): string {
-  const name = Constants.deviceName?.trim();
-  if (name) return name;
-  if (Platform.OS === 'android') return 'Android Device';
-  if (Platform.OS === 'ios') return 'iOS Device';
-  return 'Web Browser';
-}
 
 export function setAuthToken(token: string | null): void {
   authToken = token;
@@ -154,7 +146,7 @@ async function request<T>(
     Accept: 'application/json',
     'Content-Type': 'application/json',
     'X-Device-Fingerprint': fingerprint,
-    'X-Device-Label': getDeviceLabelHeader(),
+    'X-Device-Label': getCurrentDeviceLabel(),
   };
 
   if (authToken) {
@@ -238,7 +230,7 @@ export const apiClient = {
     const headers: Record<string, string> = {
       Accept: 'application/json',
       'X-Device-Fingerprint': fingerprint,
-      'X-Device-Label': getDeviceLabelHeader(),
+      'X-Device-Label': getCurrentDeviceLabel(),
     };
     if (authToken) {
       headers.Authorization = `Bearer ${authToken}`;

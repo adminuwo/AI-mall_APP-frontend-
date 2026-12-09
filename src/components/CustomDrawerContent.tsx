@@ -18,6 +18,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useGlobalSearchParams } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { AiMallLogo } from './AiMallLogo';
 import { AppTextInput as TextInput } from './AppTextInput';
@@ -78,10 +79,11 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
   const insets = useSafeAreaInsets();
   const { user, isAuthenticated, logout } = useAuth();
   const { colors } = useTheme();
+  const { t } = useLanguage();
   const activeRouteName = state.routes[state.index]?.name;
   const globalParams = useGlobalSearchParams<{ sessionId?: string }>();
   const activeSessionId = globalParams.sessionId?.trim() || '';
-  const displayName = user?.name || 'Guest';
+  const displayName = user?.name || t('guest');
   const avatarLetter = displayName.charAt(0).toUpperCase();
   const avatarUri = resolveUserAvatarUrl(user?.avatar);
   const [avatarError, setAvatarError] = useState(false);
@@ -453,10 +455,10 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
       );
       return;
     }
-    Alert.alert('Delete Chat', 'Remove this chat from history?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('deleteChatTitle'), t('deleteChatMsg'), [
+      { text: t('cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('deleteLabel'),
         style: 'destructive',
         onPress: async () => {
           try {
@@ -619,7 +621,11 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
                   { color: isActive ? colors.primaryText : colors.textMuted },
                 ]}
               >
-                {item.label}
+                {item.routeName === 'index'
+                  ? t('newChat').toUpperCase()
+                  : item.routeName === 'marketplace'
+                    ? t('marketplace').toUpperCase()
+                    : item.label}
               </Text>
             </TouchableOpacity>
           );
@@ -630,7 +636,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
       <View style={styles.historySection}>
         <View style={styles.historyHeader}>
           <Text style={[styles.historyTitle, { color: colors.textMuted }]}>
-            {showArchived ? 'ARCHIVED CHATS' : 'CHAT HISTORY'}
+            {showArchived ? t('archivedChats') : t('chatHistory')}
           </Text>
           {loadingHistory ? (
             <ActivityIndicator size="small" color={colors.primaryText} />
@@ -669,12 +675,12 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
 
         {!isAuthenticated ? (
           <Text style={[styles.historyEmpty, { color: colors.textMuted }]}>
-            Sign in to save and view your chats.
+            {t('signInToViewChats')}
           </Text>
         ) : showArchived ? (
           archivedSessions.length === 0 ? (
             <Text style={[styles.historyEmpty, { color: colors.textMuted }]}>
-              No archived chats.
+              {t('noArchivedChats')}
             </Text>
           ) : (
             <ScrollView
@@ -687,7 +693,9 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
             </ScrollView>
           )
         ) : activeSessions.length === 0 && !loadingHistory ? (
-          <Text style={[styles.historyEmpty, { color: colors.textMuted }]}>No saved chats yet.</Text>
+          <Text style={[styles.historyEmpty, { color: colors.textMuted }]}>
+            {t('noSavedChats')}
+          </Text>
         ) : (
           <ScrollView
             showsVerticalScrollIndicator={false}
@@ -711,7 +719,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
                     style={[styles.projectRowText, { color: colors.primaryText }]}
                     numberOfLines={1}
                   >
-                    Lock Chat
+                    {t('lockChat')}
                   </Text>
                   <Text style={[styles.projectCountText, { color: colors.primaryText }]}>
                     {lockedSessions.length}
@@ -733,7 +741,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
             {projectGroups.length > 0 ? (
               <View style={styles.sectionBlock}>
                 <Text style={[styles.sectionSubTitle, { color: colors.textSubtle }]}>
-                  Projects
+                  {t('projects')}
                 </Text>
                 {projectGroups.map((group) => {
                   const expanded = expandedProjects[group.name] ?? true;
@@ -788,7 +796,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
             {pinnedSessions.length > 0 ? (
               <View style={styles.sectionBlock}>
                 <Text style={[styles.sectionSubTitle, { color: colors.textSubtle }]}>
-                  Pinned
+                  {t('pinned')}
                 </Text>
                 {pinnedSessions.map((item, idx) =>
                   renderSessionRow(item, idx, { prefix: 'pin' })
@@ -800,7 +808,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
               <View style={styles.sectionBlock}>
                 {pinnedSessions.length > 0 || projectGroups.length > 0 ? (
                   <Text style={[styles.sectionSubTitle, { color: colors.textSubtle }]}>
-                    Recents
+                    {t('recents')}
                   </Text>
                 ) : null}
                 {recentSessions.map((item, idx) =>
@@ -835,7 +843,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
               <Ionicons name="notifications-outline" size={16} color="#FFFFFF" />
             </View>
             <Text style={[styles.bottomDarkLabel, { color: colors.isDark ? colors.textDark : '#1E1B4B' }]}>
-              NOTIFICATIONS
+              {t('notifications').toUpperCase()}
             </Text>
           </View>
         </TouchableOpacity>
@@ -900,7 +908,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
               <Ionicons name="help-circle-outline" size={17} color="#FFFFFF" />
             </View>
             <Text style={[styles.bottomDarkLabel, { color: colors.isDark ? colors.textDark : '#1E1B4B' }]}>
-              HELP & FAQ
+              {t('helpSupport').toUpperCase()}
             </Text>
           </View>
         </TouchableOpacity>
@@ -926,7 +934,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
             color="#EF4444"
           />
           <Text style={styles.logoutText}>
-            {isAuthenticated ? 'LOG OUT' : 'LOG IN'}
+            {isAuthenticated ? t('logOut').toUpperCase() : t('signIn').toUpperCase()}
           </Text>
         </TouchableOpacity>
       </View>
@@ -968,7 +976,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
                 color={colors.textDark}
               />
               <Text style={[styles.menuItemText, { color: colors.textDark }]}>
-                {menuSession?.isPinned ? 'Unpin' : 'Pin'}
+                {menuSession?.isPinned ? t('unpin') : t('pin')}
               </Text>
             </TouchableOpacity>
 
@@ -986,7 +994,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
               activeOpacity={0.75}
             >
               <Ionicons name="pencil-outline" size={18} color={colors.textDark} />
-              <Text style={[styles.menuItemText, { color: colors.textDark }]}>Rename</Text>
+              <Text style={[styles.menuItemText, { color: colors.textDark }]}>{t('rename')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -995,7 +1003,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
               activeOpacity={0.75}
             >
               <Ionicons name="share-outline" size={18} color={colors.textDark} />
-              <Text style={[styles.menuItemText, { color: colors.textDark }]}>Share</Text>
+              <Text style={[styles.menuItemText, { color: colors.textDark }]}>{t('share')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -1009,7 +1017,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
                 color={colors.textDark}
               />
               <Text style={[styles.menuItemText, { color: colors.textDark }]}>
-                {menuSession?.isLocked ? 'Unlock' : 'Lock'}
+                {menuSession?.isLocked ? t('unlock') : t('lock')}
               </Text>
             </TouchableOpacity>
 
@@ -1028,7 +1036,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
             >
               <Ionicons name="folder-outline" size={18} color={colors.textDark} />
               <Text style={[styles.menuItemText, { color: colors.textDark }]}>
-                Move to project
+                {t('moveToProject')}
               </Text>
               <Ionicons name="chevron-forward" size={16} color={colors.textSubtle} />
             </TouchableOpacity>
@@ -1040,7 +1048,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
             >
               <Ionicons name="archive-outline" size={18} color={colors.textDark} />
               <Text style={[styles.menuItemText, { color: colors.textDark }]}>
-                {menuSession?.isArchived ? 'Unarchive' : 'Archive'}
+                {menuSession?.isArchived ? t('unarchive') : t('archive')}
               </Text>
             </TouchableOpacity>
 
@@ -1052,7 +1060,9 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
               activeOpacity={0.75}
             >
               <Ionicons name="trash-outline" size={18} color="#EF4444" />
-              <Text style={[styles.menuItemText, styles.menuDeleteText]}>Delete</Text>
+              <Text style={[styles.menuItemText, styles.menuDeleteText]}>
+                {t('deleteLabel')}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1077,12 +1087,12 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
             ]}
           >
             <Text style={[styles.dialogTitle, { color: colors.textDark }]}>
-              Rename Chat
+              {t('renameChatTitle')}
             </Text>
             <TextInput
               value={renameValue}
               onChangeText={setRenameValue}
-              placeholder="Enter chat title"
+              placeholder={t('enterChatTitlePlaceholder')}
               placeholderTextColor={colors.textSubtle}
               autoFocus
               style={[
@@ -1100,7 +1110,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
                 style={[styles.dialogCancelBtn, { backgroundColor: colors.surfaceBg }]}
               >
                 <Text style={[styles.dialogCancelText, { color: colors.textMuted }]}>
-                  Cancel
+                  {t('cancel')}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -1108,7 +1118,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
                 disabled={busyAction || !renameValue.trim()}
                 style={[styles.dialogSaveBtn, { backgroundColor: colors.primary }]}
               >
-                <Text style={styles.dialogSaveText}>Save</Text>
+                <Text style={styles.dialogSaveText}>{t('save')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1134,7 +1144,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
             ]}
           >
             <Text style={[styles.dialogTitle, { color: colors.textDark }]}>
-              Move to Project
+              {t('moveToProjectTitle')}
             </Text>
 
             {projectGroups.length > 0 ? (
@@ -1178,7 +1188,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
               >
                 <Ionicons name="close-circle-outline" size={16} color={colors.textMuted} />
                 <Text style={[styles.projectPickerName, { color: colors.textMuted }]}>
-                  Remove from project
+                  {t('removeFromProject')}
                 </Text>
               </TouchableOpacity>
             ) : null}
@@ -1186,7 +1196,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
             <TextInput
               value={newProjectName}
               onChangeText={setNewProjectName}
-              placeholder="Or create a new project name"
+              placeholder={t('newProjectPlaceholder')}
               placeholderTextColor={colors.textSubtle}
               style={[
                 styles.dialogInput,
@@ -1203,7 +1213,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
                 style={[styles.dialogCancelBtn, { backgroundColor: colors.surfaceBg }]}
               >
                 <Text style={[styles.dialogCancelText, { color: colors.textMuted }]}>
-                  Cancel
+                  {t('cancel')}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -1215,7 +1225,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
                 disabled={busyAction || !newProjectName.trim()}
                 style={[styles.dialogSaveBtn, { backgroundColor: colors.primary }]}
               >
-                <Text style={styles.dialogSaveText}>Move</Text>
+                <Text style={styles.dialogSaveText}>{t('moveBtn')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1246,17 +1256,17 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
               </View>
               <Text style={[styles.dialogTitle, styles.pinTitleText, { color: colors.textDark }]}>
                 {pinModal?.mode === 'create'
-                  ? 'Create 4-Digit PIN'
-                  : 'Enter 4-Digit PIN'}
+                  ? t('createPinTitle')
+                  : t('enterPinTitle')}
               </Text>
             </View>
 
             <Text style={[styles.pinSubtitle, { color: colors.textMuted }]}>
               {pinModal?.mode === 'create'
-                ? 'Set a 4-digit PIN saved to your account to lock and unlock private chats.'
+                ? t('createPinDesc')
                 : pinModal?.intent === 'unlock'
-                  ? `Enter your 4-digit PIN to unlock "${pinModal.session.title || 'New Chat'}".`
-                  : `Enter your 4-digit PIN to open "${pinModal?.session.title || 'New Chat'}".`}
+                  ? `${t('enterPinUnlockPrefix')} "${pinModal.session.title || t('newChat')}".`
+                  : `${t('enterPinOpenPrefix')} "${pinModal?.session.title || t('newChat')}".`}
             </Text>
 
             <TextInput
@@ -1265,7 +1275,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
                 setPinInput(txt.replace(/[^0-9]/g, '').slice(0, 4));
                 if (pinError) setPinError('');
               }}
-              placeholder="Enter 4-digit PIN"
+              placeholder={t('enterPinPlaceholder')}
               placeholderTextColor={colors.textSubtle}
               keyboardType="number-pad"
               secureTextEntry
@@ -1289,7 +1299,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
                   setConfirmPinInput(txt.replace(/[^0-9]/g, '').slice(0, 4));
                   if (pinError) setPinError('');
                 }}
-                placeholder="Confirm 4-digit PIN"
+                placeholder={t('confirmPinPlaceholder')}
                 placeholderTextColor={colors.textSubtle}
                 keyboardType="number-pad"
                 secureTextEntry
@@ -1314,7 +1324,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
                 style={[styles.dialogCancelBtn, { backgroundColor: colors.surfaceBg }]}
               >
                 <Text style={[styles.dialogCancelText, { color: colors.textMuted }]}>
-                  Cancel
+                  {t('cancel')}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -1324,12 +1334,12 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
               >
                 <Text style={styles.dialogSaveText}>
                   {busyAction
-                    ? 'Checking...'
+                    ? t('checkingBtn')
                     : pinModal?.mode === 'create'
-                      ? 'Save & Lock'
+                      ? t('saveAndLockBtn')
                       : pinModal?.intent === 'unlock'
-                        ? 'Unlock'
-                        : 'Open Chat'}
+                        ? t('unlockBtn')
+                        : t('openChatBtn')}
                 </Text>
               </TouchableOpacity>
             </View>

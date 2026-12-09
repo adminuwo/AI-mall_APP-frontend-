@@ -10,6 +10,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 
 export type LegalTab = 'privacy' | 'terms' | 'cookies';
@@ -30,6 +31,7 @@ export function LegalPoliciesModal({
   onClose,
 }: LegalPoliciesModalProps) {
   const { colors } = useTheme();
+  const { t } = useLanguage();
   const [legalTab, setLegalTab] = useState<LegalTab>(initialTab);
 
   useEffect(() => {
@@ -64,7 +66,7 @@ export function LegalPoliciesModal({
                 <Ionicons name="arrow-back" size={20} color={colors.textDark} />
               </TouchableOpacity>
               <Text style={[styles.screenTitle, { color: colors.textDark }]}>
-                Privacy &amp; Terms
+                {t('legalTitle')}
               </Text>
               <View style={styles.headerSpacer} />
             </View>
@@ -92,7 +94,7 @@ export function LegalPoliciesModal({
                     { color: legalTab === 'privacy' ? '#FFFFFF' : colors.textMuted },
                   ]}
                 >
-                  Privacy Policy
+                  {t('legalTabPrivacy')}
                 </Text>
               </TouchableOpacity>
 
@@ -110,7 +112,7 @@ export function LegalPoliciesModal({
                     { color: legalTab === 'terms' ? '#FFFFFF' : colors.textMuted },
                   ]}
                 >
-                  Terms of Service
+                  {t('legalTabTerms')}
                 </Text>
               </TouchableOpacity>
 
@@ -128,7 +130,7 @@ export function LegalPoliciesModal({
                     { color: legalTab === 'cookies' ? '#FFFFFF' : colors.textMuted },
                   ]}
                 >
-                  Cookies
+                  {t('legalTabCookies')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -142,12 +144,10 @@ export function LegalPoliciesModal({
                 <>
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: colors.primaryText }]}>
-                      1. Data Collection &amp; Privacy
+                      {t('legalPrivacy1Title')}
                     </Text>
                     <Text style={[styles.bodyText, { color: colors.textDark }]}>
-                      AI Mall™ collects only the data needed to run your account and AI workspace:
-                      {'\n'}• Identity Data: Name, email address, profile photo, and auth credentials.
-                      {'\n'}• Usage Data: Chat prompts and marketplace agent interactions when history is enabled.
+                      {t('legalPrivacy1Body')}
                     </Text>
                   </View>
 
@@ -155,10 +155,10 @@ export function LegalPoliciesModal({
 
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: colors.primaryText }]}>
-                      2. How We Use Data
+                      {t('legalPrivacy2Title')}
                     </Text>
                     <Text style={[styles.bodyText, { color: colors.textDark }]}>
-                      We use this information for account authentication, service personalization, security audits, and improving AI response quality across the UWO™ ecosystem.
+                      {t('legalPrivacy2Body')}
                     </Text>
                   </View>
 
@@ -166,10 +166,10 @@ export function LegalPoliciesModal({
 
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: colors.primaryText }]}>
-                      3. Security &amp; Device Storage
+                      {t('legalPrivacy3Title')}
                     </Text>
                     <Text style={[styles.bodyText, { color: colors.textDark }]}>
-                      Your authentication tokens are encrypted in device secure storage. Personal data is stored in protected environments following modern data protection standards.
+                      {t('legalPrivacy3Body')}
                     </Text>
                   </View>
 
@@ -177,25 +177,25 @@ export function LegalPoliciesModal({
 
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: colors.primaryText }]}>
-                      4. Your Privacy Controls
+                      {t('legalPrivacy4Title')}
                     </Text>
                     <Text style={[styles.bodyText, { color: colors.textDark }]}>
-                      You can turn off Chat Conversation History anytime in Preferences, or permanently delete your account and saved history from Profile.
+                      {t('legalPrivacy4Body')}
                     </Text>
                   </View>
                 </>
               ) : legalTab === 'terms' ? (
                 <>
                   <Text style={[styles.metaLine, { color: colors.textMuted }]}>
-                    Effective Date: October 2026 • Version: 2.4
+                    {t('legalTermsMeta')}
                   </Text>
 
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: colors.primaryText }]}>
-                      1. Terms of Use
+                      {t('legalTerms1Title')}
                     </Text>
                     <Text style={[styles.bodyText, { color: colors.textDark }]}>
-                      By accessing or using the digital platforms, website, or APIs provided by UWO™ - Unified Web Options &amp; Services Pvt. Ltd. (including AI Mall™), you agree to be bound by these Terms &amp; Conditions and all applicable laws and regulations.
+                      {t('legalTerms1Body')}
                     </Text>
                   </View>
 
@@ -203,10 +203,10 @@ export function LegalPoliciesModal({
 
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: colors.primaryText }]}>
-                      2. Intellectual Property Rights
+                      {t('legalTerms2Title')}
                     </Text>
                     <Text style={[styles.bodyText, { color: colors.textDark }]}>
-                      All content, trademarks, patents, proprietary algorithms, and brand assets associated with UWO™, AISA™, AI Legal™, UWO Connect™, AI ADS™, and EFV™ are the sole property of Unified Web Options &amp; Services Pvt. Ltd. No material may be reproduced or distributed without express written permission. Marketplace agents remain subject to their respective vendor licensing terms.
+                      {t('legalTerms2Body')}
                     </Text>
                   </View>
 
@@ -214,10 +214,10 @@ export function LegalPoliciesModal({
 
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: colors.primaryText }]}>
-                      3. Partner &amp; Referral Program
+                      {t('legalTerms3Title')}
                     </Text>
                     <Text style={[styles.bodyText, { color: colors.textDark }]}>
-                      Participation in the UWO™ Earn &amp; Refer program is subject to compliance with ethical marketing practices. Fraudulent clicks, spamming, self-referrals, or misrepresentation will result in immediate termination of partner access and forfeiture of accrued balances.
+                      {t('legalTerms3Body')}
                     </Text>
                   </View>
 
@@ -225,10 +225,10 @@ export function LegalPoliciesModal({
 
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: colors.primaryText }]}>
-                      4. Professional Disclaimer
+                      {t('legalTerms4Title')}
                     </Text>
                     <Text style={[styles.bodyText, { color: colors.textDark }]}>
-                      Our platforms leverage generative AI and machine learning workflows. Outputs, draft documents, statutory summaries, and analytics are designed to assist human professionals and should be independently verified prior to mission-critical or formal deployment.
+                      {t('legalTerms4Body')}
                     </Text>
                   </View>
 
@@ -236,10 +236,10 @@ export function LegalPoliciesModal({
 
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: colors.primaryText }]}>
-                      5. Agent Usage &amp; Compliance
+                      {t('legalTerms5Title')}
                     </Text>
                     <Text style={[styles.bodyText, { color: colors.textDark }]}>
-                      You are responsible for your interactions with AI agents. You agree not to generate harmful content, infringe intellectual property, or attempt to bypass platform security controls.
+                      {t('legalTerms5Body')}
                     </Text>
                   </View>
 
@@ -247,10 +247,10 @@ export function LegalPoliciesModal({
 
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: colors.primaryText }]}>
-                      6. Account &amp; Termination
+                      {t('legalTerms6Title')}
                     </Text>
                     <Text style={[styles.bodyText, { color: colors.textDark }]}>
-                      We follow GDPR-style consent principles. You may stop using the service or permanently delete your account at any time via Profile settings.
+                      {t('legalTerms6Body')}
                     </Text>
                   </View>
                 </>
@@ -258,10 +258,10 @@ export function LegalPoliciesModal({
                 <>
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: colors.primaryText }]}>
-                      1. What Are Cookies &amp; Device Storage?
+                      {t('legalCookie1Title')}
                     </Text>
                     <Text style={[styles.bodyText, { color: colors.textDark }]}>
-                      AI Mall™ uses browser cookies (on web) and encrypted local device storage (on iOS and Android) to maintain secure sessions, remember preferences, and ensure reliable platform performance.
+                      {t('legalCookie1Body')}
                     </Text>
                   </View>
 
@@ -269,10 +269,10 @@ export function LegalPoliciesModal({
 
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: colors.primaryText }]}>
-                      2. Essential Storage (Always Active)
+                      {t('legalCookie2Title')}
                     </Text>
                     <Text style={[styles.bodyText, { color: colors.textDark }]}>
-                      Strictly necessary storage keeps you signed in safely, protects authentication tokens, tracks active device sessions, and enforces security protections. These cannot be disabled without breaking core functionality.
+                      {t('legalCookie2Body')}
                     </Text>
                   </View>
 
@@ -280,10 +280,10 @@ export function LegalPoliciesModal({
 
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: colors.primaryText }]}>
-                      3. Non-Essential &amp; Preference Storage
+                      {t('legalCookie3Title')}
                     </Text>
                     <Text style={[styles.bodyText, { color: colors.textDark }]}>
-                      Optional storage helps remember your selected appearance theme (Lavender, Light, or Dark), personalization settings, and diagnostic usage metrics to enhance AI responsiveness.
+                      {t('legalCookie3Body')}
                     </Text>
                   </View>
 
@@ -291,10 +291,10 @@ export function LegalPoliciesModal({
 
                   <View style={styles.sectionBlock}>
                     <Text style={[styles.sectionTitle, { color: colors.primaryText }]}>
-                      4. Your Consent Controls
+                      {t('legalCookie4Title')}
                     </Text>
                     <Text style={[styles.bodyText, { color: colors.textDark }]}>
-                      On your first visit, you can choose Accept All or Reject Non-Essential to control non-essential cookies and preference storage.
+                      {t('legalCookie4Body')}
                     </Text>
                   </View>
                 </>

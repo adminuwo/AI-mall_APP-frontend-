@@ -9,6 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from 'expo-router';
 import { COLORS } from '../constants/theme';
+import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 
 interface AppHeaderProps {
@@ -23,13 +24,15 @@ interface AppHeaderProps {
  * and user greeting pill.
  */
 export function AppHeader({
-  userName = 'HI! GUEST',
+  userName,
   onNewChat,
   onHistory,
   onShareChat,
 }: AppHeaderProps) {
   const navigation = useNavigation();
   const { colors } = useTheme();
+  const { t } = useLanguage();
+  const resolvedUserName = userName || `${t('hiPrefix')} ${t('guest').toUpperCase()}`;
 
   const handleOpenDrawer = () => {
     navigation.dispatch({ type: 'OPEN_DRAWER' });
@@ -83,7 +86,7 @@ export function AppHeader({
 
         <View style={[styles.userPill, { backgroundColor: colors.pillBg }]}>
           <Text style={[styles.userPillText, { color: colors.primaryText }]} numberOfLines={1}>
-            {userName}
+            {resolvedUserName}
           </Text>
         </View>
 
@@ -136,6 +139,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: COLORS.primary,
     letterSpacing: 0.4,
+    paddingRight: 2,
   },
   tmText: {
     fontSize: 9,
@@ -143,6 +147,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     marginTop: 1,
     marginLeft: 1.5,
+    paddingRight: 2,
   },
   rightGroup: {
     flexDirection: 'row',

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -12,7 +12,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { TranslationStrings } from '../constants/i18n';
+import {
+  HorizontalSlideBar,
+  useHorizontalSlideBar,
+} from '../components/HorizontalSlideBar';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { ThemePalette, useTheme } from '../context/ThemeContext';
 import {
   deleteAllNotifications as apiDeleteAllNotifications,
@@ -28,6 +34,9 @@ interface NotificationItem {
   title: string;
   body: string;
   time: string;
+  titleKey?: keyof TranslationStrings;
+  bodyKey?: keyof TranslationStrings;
+  timeKey?: keyof TranslationStrings;
   category: Exclude<NotificationCategory, 'All'>;
   read: boolean;
   icon: keyof typeof Ionicons.glyphMap;
@@ -43,12 +52,23 @@ const FILTERS: NotificationCategory[] = [
   'System',
 ];
 
+const FILTER_LABEL_KEYS: Record<NotificationCategory, keyof TranslationStrings> = {
+  All: 'allFilter',
+  Alerts: 'notifFilterAlerts',
+  Agents: 'notifFilterAgents',
+  Marketplace: 'notifFilterMarketplace',
+  System: 'notifFilterSystem',
+};
+
 const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: '1',
     title: 'Welcome to AI Mall™',
     body: 'Explore autonomous AI Agents and marketplace tools for your workflow.',
     time: 'Just now',
+    titleKey: 'notifWelcomeTitle',
+    bodyKey: 'notifWelcomeBody',
+    timeKey: 'notifJustNow',
     category: 'System',
     read: false,
     icon: 'sparkles-outline',
@@ -60,6 +80,9 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     title: 'AI Agents Marketplace Live',
     body: 'New AI Legal, Social Agent, and Financial Forecaster agents are now available to try.',
     time: '1h ago',
+    titleKey: 'notifMarketTitle',
+    bodyKey: 'notifMarketBody',
+    timeKey: 'notif1hAgo',
     category: 'Marketplace',
     read: false,
     icon: 'bag-outline',
@@ -71,6 +94,9 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     title: 'Workspace Active',
     body: 'Your AI Mall workspace is fully connected and ready for automated execution.',
     time: '2h ago',
+    titleKey: 'notifWorkspaceTitle',
+    bodyKey: 'notifWorkspaceBody',
+    timeKey: 'notif2hAgo',
     category: 'Alerts',
     read: false,
     icon: 'warning-outline',
@@ -82,6 +108,9 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     title: 'Autonomous Multi-Agent Collaboration',
     body: 'You can now assign background pipelines directly to specialized agents.',
     time: 'Yesterday',
+    titleKey: 'notifCollabTitle',
+    bodyKey: 'notifCollabBody',
+    timeKey: 'notifYesterday',
     category: 'Agents',
     read: true,
     icon: 'hardware-chip-outline',
@@ -126,6 +155,12 @@ function getNotificationBadgeStyle(
 export default function NotificationsScreen() {
   const { isAuthenticated } = useAuth();
   const { colors } = useTheme();
+  const { t } = useLanguage();
+  const filterListRef = useRef<FlatList<NotificationCategory> | null>(null);
+  const { scrollProps: filterScrollProps, slideBarProps: filterSlideBarProps } =
+    useHorizontalSlideBar((offsetX) => {
+      filterListRef.current?.scrollToOffset({ offset: offsetX, animated: false });
+    });
   const [selectedFilter, setSelectedFilter] =
     useState<NotificationCategory>('All');
   const [items, setItems] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
@@ -205,12 +240,12 @@ export default function NotificationsScreen() {
   const handleDeleteAll = () => {
     if (items.length === 0) return;
     Alert.alert(
-      'Delete All Notifications',
-      'Are you sure you want to delete all notifications?',
+      t('notifDeleteAllTitle'),
+      t('notifDeleteAllMsg'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('cancel'), style: 'cancel' },
         {
-          text: 'Delete All',
+          text: t('notifDeleteAllBtn'),
           style: 'destructive',
           onPress: () => {
             const existingIds = items.map((i) => i.id);
@@ -250,7 +285,7 @@ export default function NotificationsScreen() {
           </View>
 
           <Text style={[styles.headerTitle, { color: colors.textDark }]}>
-            Notifications
+            {t('notifications')}
           </Text>
 
           <View style={styles.headerActions}>
@@ -288,9 +323,11 @@ export default function NotificationsScreen() {
         {/* Filter Pills */}
         <View style={styles.filterContainer}>
           <FlatList
+            ref={filterListRef}
             data={FILTERS}
             horizontal
             showsHorizontalScrollIndicator={false}
+            {...filterScrollProps}
             keyExtractor={(item) => item}
             contentContainerStyle={styles.filterRow}
             renderItem={({ item }) => {
@@ -310,11 +347,15 @@ export default function NotificationsScreen() {
                       { color: active ? '#FFFFFF' : colors.primaryText },
                     ]}
                   >
-                    {item}
+                    {t(FILTER_LABEL_KEYS[item])}
                   </Text>
                 </TouchableOpacity>
               );
             }}
+          />
+          <HorizontalSlideBar
+            {...filterSlideBarProps}
+            style={{ marginHorizontal: 16, marginTop: 4 }}
           />
         </View>
 
@@ -340,10 +381,10 @@ export default function NotificationsScreen() {
                 color={colors.textSubtle}
               />
               <Text style={[styles.emptyTitle, { color: colors.textDark }]}>
-                No notifications
+                {t('notifEmptyTitle')}
               </Text>
               <Text style={[styles.emptySub, { color: colors.textMuted }]}>
-                You are all caught up in {selectedFilter}.
+                {t('notifEmptyCaughtUpPrefix')} {t(FILTER_LABEL_KEYS[selectedFilter])}.
               </Text>
             </View>
           }
@@ -377,7 +418,7 @@ export default function NotificationsScreen() {
                       style={[styles.cardTitle, { color: colors.textDark }]}
                       numberOfLines={1}
                     >
-                      {item.title}
+                      {item.titleKey ? t(item.titleKey) : item.title}
                     </Text>
                     {!item.read && (
                       <View style={[styles.unreadDot, { backgroundColor: colors.primary }]} />
@@ -388,12 +429,12 @@ export default function NotificationsScreen() {
                     style={[styles.cardDesc, { color: colors.textMuted }]}
                     numberOfLines={2}
                   >
-                    {item.body}
+                    {item.bodyKey ? t(item.bodyKey) : item.body}
                   </Text>
 
                   <View style={styles.cardFooter}>
                     <Text style={[styles.cardTime, { color: colors.textSubtle }]}>
-                      {item.time}
+                      {item.timeKey ? t(item.timeKey) : item.time}
                     </Text>
                     <TouchableOpacity
                       onPress={() => handleDelete(item.id)}

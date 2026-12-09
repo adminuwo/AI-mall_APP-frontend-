@@ -20,19 +20,20 @@ import { AppTextInput as TextInput } from '../components/AppTextInput';
 import { GoogleLogo } from '../components/GoogleLogo';
 import { LegalPoliciesModal, LegalTab } from '../components/LegalPoliciesModal';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useGoogleAuth } from '../hooks/useGoogleAuth';
 
 type GenderOption = 'Male' | 'Female' | 'Other';
 
-const ROLE_OPTIONS = [
-  'Student',
-  'Developer / Engineer',
-  'Founder / Entrepreneur',
-  'Designer / Creative',
-  'Sales & Marketing',
-  'Business & Finance',
-  'Researcher',
-  'Other',
+const ROLE_OPTIONS: Array<{ value: string; labelKey: keyof import('../constants/i18n').TranslationStrings }> = [
+  { value: 'Student', labelKey: 'roleStudent' },
+  { value: 'Developer / Engineer', labelKey: 'roleDeveloper' },
+  { value: 'Founder / Entrepreneur', labelKey: 'roleFounder' },
+  { value: 'Designer / Creative', labelKey: 'roleDesigner' },
+  { value: 'Sales & Marketing', labelKey: 'roleSales' },
+  { value: 'Business & Finance', labelKey: 'roleFinance' },
+  { value: 'Researcher', labelKey: 'roleResearcher' },
+  { value: 'Other', labelKey: 'roleOther' },
 ];
 
 /**
@@ -42,6 +43,7 @@ const ROLE_OPTIONS = [
 export default function SignupScreen() {
   const { signup, verifyEmailOtp, resendEmailOtp } = useAuth();
   const { signInWithGoogle, googleLoading } = useGoogleAuth();
+  const { t } = useLanguage();
   const [step, setStep] = useState<'form' | 'verify'>('form');
   const [fullName, setFullName] = useState('');
   const [gender, setGender] = useState<GenderOption>('Male');
@@ -178,17 +180,17 @@ export default function SignupScreen() {
               <AisaLogo size={52} />
 
               <Text style={styles.title}>
-                {step === 'form' ? 'CREATE ACCOUNT' : 'VERIFY EMAIL'}
+                {step === 'form' ? t('createAccount') : t('verifyEmail')}
               </Text>
               <Text style={styles.subtitle}>
                 {step === 'form'
-                  ? 'Join Aisa Community'
-                  : `Enter the verification code sent to ${email.trim()}`}
+                  ? t('joinCommunity')
+                  : `${t('enterCodeSentTo')} ${email.trim()}`}
               </Text>
 
               {step === 'verify' ? (
                 <View style={styles.fieldGroup}>
-                  <Text style={styles.fieldLabel}>VERIFICATION CODE</Text>
+                  <Text style={styles.fieldLabel}>{t('verificationCodeLabel')}</Text>
                   <View style={styles.inputBox}>
                     <View
                       style={[styles.iconBox, { backgroundColor: '#F3EEFF' }]}
@@ -202,7 +204,7 @@ export default function SignupScreen() {
                     <TextInput
                       value={otpCode}
                       onChangeText={setOtpCode}
-                      placeholder="Enter 6-digit code"
+                      placeholder={t('enter6DigitCode')}
                       placeholderTextColor="#94A3B8"
                       keyboardType="number-pad"
                       style={styles.textInput}
@@ -224,7 +226,7 @@ export default function SignupScreen() {
                       {submitting ? (
                         <ActivityIndicator color="#FFFFFF" />
                       ) : (
-                        <Text style={styles.ctaText}>VERIFY & CONTINUE</Text>
+                        <Text style={styles.ctaText}>{t('verifyAndContinue')}</Text>
                       )}
                     </LinearGradient>
                   </TouchableOpacity>
@@ -234,11 +236,11 @@ export default function SignupScreen() {
                       onPress={handleResendEmailOtp}
                       disabled={submitting}
                     >
-                      <Text style={styles.loginLink}>Resend Code</Text>
+                      <Text style={styles.loginLink}>{t('resendCode')}</Text>
                     </TouchableOpacity>
                     <Text style={styles.loginPrompt}>  •  </Text>
                     <TouchableOpacity onPress={() => setStep('form')}>
-                      <Text style={styles.loginPrompt}>Edit Details</Text>
+                      <Text style={styles.loginPrompt}>{t('editDetails')}</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -247,7 +249,7 @@ export default function SignupScreen() {
 
               {/* Full Name */}
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>FULL NAME</Text>
+                <Text style={styles.fieldLabel}>{t('fullName')}</Text>
                 <View style={styles.inputBox}>
                   <View style={[styles.iconBox, { backgroundColor: '#EFF6FF' }]}>
                     <Ionicons name="person-outline" size={16} color="#3B82F6" />
@@ -255,7 +257,7 @@ export default function SignupScreen() {
                   <TextInput
                     value={fullName}
                     onChangeText={setFullName}
-                    placeholder="Your Full Name"
+                    placeholder={t('fullNamePlaceholder')}
                     placeholderTextColor="#94A3B8"
                     style={styles.textInput}
                   />
@@ -264,13 +266,13 @@ export default function SignupScreen() {
 
               {/* Gender */}
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>GENDER</Text>
+                <Text style={styles.fieldLabel}>{t('gender')}</Text>
                 <View style={styles.genderRow}>
                   {(
                     [
-                      { key: 'Male', emoji: '👨' },
-                      { key: 'Female', emoji: '👩' },
-                      { key: 'Other', emoji: '✨' },
+                      { key: 'Male', label: t('male'), emoji: '👨' },
+                      { key: 'Female', label: t('female'), emoji: '👩' },
+                      { key: 'Other', label: t('other'), emoji: '✨' },
                     ] as const
                   ).map((item) => {
                     const selected = gender === item.key;
@@ -292,7 +294,7 @@ export default function SignupScreen() {
                           ]}
                           numberOfLines={1}
                         >
-                          {item.key}
+                          {item.label}
                         </Text>
                         {selected && (
                           <Ionicons
@@ -309,7 +311,7 @@ export default function SignupScreen() {
 
               {/* Main Role */}
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>WHO ARE YOU? (MAIN ROLE)</Text>
+                <Text style={styles.fieldLabel}>{t('whoAreYou')}</Text>
                 <TouchableOpacity
                   onPress={() => setRoleModalVisible(true)}
                   style={styles.inputBox}
@@ -329,7 +331,12 @@ export default function SignupScreen() {
                     ]}
                     numberOfLines={1}
                   >
-                    {role || 'Select your role / profession'}
+                    {role
+                      ? t(
+                          ROLE_OPTIONS.find((item) => item.value === role)
+                            ?.labelKey || 'roleOther'
+                        )
+                      : t('selectRolePlaceholder')}
                   </Text>
                   <Ionicons name="chevron-down" size={16} color="#94A3B8" />
                 </TouchableOpacity>
@@ -337,7 +344,7 @@ export default function SignupScreen() {
 
               {/* Email */}
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>EMAIL ADDRESS</Text>
+                <Text style={styles.fieldLabel}>{t('emailAddress')}</Text>
                 <View style={styles.inputBox}>
                   <View style={[styles.iconBox, { backgroundColor: '#F3EEFF' }]}>
                     <Ionicons name="mail-outline" size={16} color="#6366F1" />
@@ -356,7 +363,7 @@ export default function SignupScreen() {
 
               {/* Password */}
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>PASSWORD</Text>
+                <Text style={styles.fieldLabel}>{t('password')}</Text>
                 <View style={styles.inputBox}>
                   <View style={[styles.iconBox, { backgroundColor: '#F3EEFF' }]}>
                     <Ionicons name="key-outline" size={16} color="#7C3AED" />
@@ -388,7 +395,7 @@ export default function SignupScreen() {
                     color="#64748B"
                   />
                   <Text style={styles.hintText}>
-                    8+ chars with uppercase, number & symbol
+                    {t('passwordHint')}
                   </Text>
                 </View>
               </View>
@@ -409,27 +416,27 @@ export default function SignupScreen() {
                 </TouchableOpacity>
                 <Text style={styles.termsText}>
                   <Text onPress={() => setAgreed((prev) => !prev)}>
-                    I Agree To The{' '}
+                    {t('iAgreeTo')}{' '}
                   </Text>
                   <Text
                     style={styles.termsLink}
                     onPress={() => openLegalTab('terms')}
                   >
-                    Terms of Service
+                    {t('termsOfService')}
                   </Text>
                   <Text onPress={() => setAgreed((prev) => !prev)}>, </Text>
                   <Text
                     style={styles.termsLink}
                     onPress={() => openLegalTab('privacy')}
                   >
-                    Privacy Policy
+                    {t('privacyPolicy')}
                   </Text>
                   <Text onPress={() => setAgreed((prev) => !prev)}> &amp; </Text>
                   <Text
                     style={styles.termsLink}
                     onPress={() => openLegalTab('cookies')}
                   >
-                    Cookie Policy
+                    {t('cookiePolicy')}
                   </Text>
                 </Text>
               </View>
@@ -451,7 +458,7 @@ export default function SignupScreen() {
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
                     <>
-                      <Text style={styles.ctaText}>CREATE ACCOUNT</Text>
+                      <Text style={styles.ctaText}>{t('createAccountBtn')}</Text>
                       <View style={styles.ctaArrowCircle}>
                         <Ionicons
                           name="arrow-forward"
@@ -467,7 +474,7 @@ export default function SignupScreen() {
               {/* Divider */}
               <View style={styles.dividerRow}>
                 <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>OR CONTINUE WITH</Text>
+                <Text style={styles.dividerText}>{t('orContinueWith')}</Text>
                 <View style={styles.dividerLine} />
               </View>
 
@@ -504,10 +511,10 @@ export default function SignupScreen() {
               {/* Login Link */}
               <View style={styles.loginRow}>
                 <Text style={styles.loginPrompt}>
-                  ALREADY HAVE AN ACCOUNT??{' '}
+                  {t('alreadyHaveAccount')}{' '}
                 </Text>
                 <TouchableOpacity onPress={() => router.replace('/login')}>
-                  <Text style={styles.loginLink}>LOG IN</Text>
+                  <Text style={styles.loginLink}>{t('signInBtn')}</Text>
                 </TouchableOpacity>
               </View>
                 </>
@@ -523,7 +530,7 @@ export default function SignupScreen() {
               <View style={styles.backCircle}>
                 <Ionicons name="arrow-back" size={14} color="#6366F1" />
               </View>
-              <Text style={styles.backDashboardText}>BACK TO DASHBOARD</Text>
+              <Text style={styles.backDashboardText}>{t('backToDashboard')}</Text>
             </TouchableOpacity>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -541,28 +548,28 @@ export default function SignupScreen() {
             onPress={() => setRoleModalVisible(false)}
           >
             <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>Select Your Role</Text>
+              <Text style={styles.modalTitle}>{t('selectYourRole')}</Text>
               {ROLE_OPTIONS.map((item) => (
                 <TouchableOpacity
-                  key={item}
+                  key={item.value}
                   onPress={() => {
-                    setRole(item);
+                    setRole(item.value);
                     setRoleModalVisible(false);
                   }}
                   style={[
                     styles.roleOption,
-                    role === item && styles.roleOptionActive,
+                    role === item.value && styles.roleOptionActive,
                   ]}
                 >
                   <Text
                     style={[
                       styles.roleOptionText,
-                      role === item && styles.roleOptionTextActive,
+                      role === item.value && styles.roleOptionTextActive,
                     ]}
                   >
-                    {item}
+                    {t(item.labelKey)}
                   </Text>
-                  {role === item && (
+                  {role === item.value && (
                     <Ionicons name="checkmark" size={16} color="#6D4AFF" />
                   )}
                 </TouchableOpacity>

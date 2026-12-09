@@ -7,10 +7,12 @@ import {
   apiClient,
   checkBackendHealth,
   clearAuthToken,
+  getAuthToken,
   resolveUserAvatarUrl,
   setAuthToken,
   setUnauthorizedHandler,
 } from '../services/apiClient';
+import { logoutCurrentDeviceSession } from '../services/userWorkspaceApi';
 import { unregisterDevicePushNotifications } from '../services/pushNotifications';
 import {
   getStoredAuthToken,
@@ -441,6 +443,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = () => {
+    const activeToken = getAuthToken();
+    void logoutCurrentDeviceSession(activeToken);
     void unregisterDevicePushNotifications();
     clearAuthToken();
     void setStoredUser(null);

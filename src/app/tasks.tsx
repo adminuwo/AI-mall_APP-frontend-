@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { AppTextInput as TextInput } from '../components/AppTextInput';
+import { useLanguage } from '../context/LanguageContext';
 import {
   completeReminder,
   createPersonalTask,
@@ -32,6 +33,7 @@ import {
  * wired to /api/reminders and /api/personal-assistant.
  */
 export default function TasksScreen() {
+  const { t } = useLanguage();
   const [tab, setTab] = useState<'reminders' | 'tasks'>('reminders');
   const [upcomingOnly, setUpcomingOnly] = useState(false);
   const [reminders, setReminders] = useState<ReminderItem[]>([]);
@@ -149,7 +151,7 @@ export default function TasksScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color="#0F172A" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Tasks & Reminders</Text>
+        <Text style={styles.headerTitle}>{t('tasksReminders')}</Text>
         <View style={styles.backBtn} />
       </View>
 
@@ -164,7 +166,7 @@ export default function TasksScreen() {
               tab === 'reminders' && styles.tabTextActive,
             ]}
           >
-            Reminders
+            {t('remindersTab')}
           </Text>
         </TouchableOpacity>
 
@@ -175,7 +177,7 @@ export default function TasksScreen() {
           <Text
             style={[styles.tabText, tab === 'tasks' && styles.tabTextActive]}
           >
-            Personal Tasks
+            {t('personalTasksTab')}
           </Text>
         </TouchableOpacity>
 
@@ -190,7 +192,7 @@ export default function TasksScreen() {
                 upcomingOnly && styles.filterTextActive,
               ]}
             >
-              Upcoming
+              {t('upcomingTab')}
             </Text>
           </TouchableOpacity>
         )}
@@ -201,7 +203,9 @@ export default function TasksScreen() {
           value={newTitle}
           onChangeText={setNewTitle}
           placeholder={
-            tab === 'reminders' ? 'Add a reminder...' : 'Add a personal task...'
+            tab === 'reminders'
+              ? t('addReminderPlaceholder')
+              : t('addTaskPlaceholder')
           }
           placeholderTextColor="#94A3B8"
           style={styles.input}
@@ -230,7 +234,7 @@ export default function TasksScreen() {
             />
           }
           ListEmptyComponent={
-            <Text style={styles.emptyText}>No reminders found.</Text>
+            <Text style={styles.emptyText}>{t('noReminders')}</Text>
           }
           renderItem={({ item }) => {
             const id = item._id || item.id || '';
@@ -269,7 +273,7 @@ export default function TasksScreen() {
             />
           }
           ListEmptyComponent={
-            <Text style={styles.emptyText}>No personal tasks found.</Text>
+            <Text style={styles.emptyText}>{t('noTasks')}</Text>
           }
           renderItem={({ item }) => {
             const id = item._id || item.id || '';

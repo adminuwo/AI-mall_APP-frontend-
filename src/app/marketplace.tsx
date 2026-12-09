@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -29,11 +29,16 @@ import {
   NormalizedAgent,
 } from '../services/aiMallApi';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { LoginRequiredModal } from '../components/LoginRequiredModal';
 import { AppTextInput as TextInput } from '../components/AppTextInput';
 import { AgentInfoModal } from '../components/AgentInfoModal';
 import { AiMallLogo } from '../components/AiMallLogo';
+import {
+  HorizontalSlideBar,
+  useHorizontalSlideBar,
+} from '../components/HorizontalSlideBar';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const AISA_LOGO = require('../../assets/aisa-logo.png');
@@ -124,6 +129,33 @@ export default function MarketplaceScreen() {
   const { width } = useWindowDimensions();
   const { isAuthenticated } = useAuth();
   const { colors } = useTheme();
+  const { t } = useLanguage();
+  const categoryListRef = useRef<FlatList<MarketplaceCategory> | null>(null);
+  const { scrollProps: categoryScrollProps, slideBarProps: categorySlideBarProps } =
+    useHorizontalSlideBar((offsetX) => {
+      categoryListRef.current?.scrollToOffset({ offset: offsetX, animated: false });
+    });
+
+  const getCategoryLabel = (cat: MarketplaceCategory): string => {
+    switch (cat) {
+      case 'ALL CATEGORY':
+        return t('catAll');
+      case 'BUSINESS OS':
+        return t('catBusiness');
+      case 'DATA & INTELLIGENCE':
+        return t('catData');
+      case 'SALES & MARKETING':
+        return t('catSales');
+      case 'HR & FINANCE':
+        return t('catHr');
+      case 'DESIGN & CREATIVE':
+        return t('catDesign');
+      case 'MEDICAL & HEALTH AI':
+        return t('catMedical');
+      case 'SOON':
+        return t('catSoon');
+    }
+  };
   const numColumns = width >= 768 ? 3 : 2;
 
   const [tabMode, setTabMode] = useState<'marketplace' | 'my'>('marketplace');
@@ -220,15 +252,15 @@ export default function MarketplaceScreen() {
     try {
       await buyAgent(agent.id || agent._id);
       Alert.alert(
-        'Subscribed',
-        `${agent.agentName} has been added to your agents.`
+        t('subscribedTitle'),
+        `${agent.agentName} ${t('subscribedAddedSuffix')}`
       );
     } catch (err) {
       const msg =
         err instanceof Error
           ? err.message
           : 'Please log in to subscribe to this agent.';
-      Alert.alert('Action Notice', msg);
+      Alert.alert(t('actionNoticeTitle'), msg);
     }
   };
 
@@ -263,7 +295,7 @@ export default function MarketplaceScreen() {
           <View style={styles.headerTitleRow}>
             <AiMallLogo size={22} />
             <Text style={[styles.headerTitle, { color: colors.textDark }]}>
-              AI MALL Marketplace
+              {t('marketplaceTitle')}
             </Text>
           </View>
           <View style={styles.headerSpacer} />
@@ -298,13 +330,12 @@ export default function MarketplaceScreen() {
                 end={{ x: 1, y: 1 }}
                 style={styles.heroCard}
               >
-                <Text style={styles.heroTitle}>Explore AI Agents</Text>
+                <Text style={styles.heroTitle}>{t('exploreAiAgents')}</Text>
                 <Text style={styles.heroEyebrow}>
-                  BUILT FOR EVERY WORKFLOW
+                  {t('builtForEveryWorkflow')}
                 </Text>
                 <Text style={styles.heroDesc}>
-                  Find specialized AI tools to streamline tasks, boost
-                  productivity, and simplify your daily work.
+                  {t('marketplaceHeroDesc')}
                 </Text>
               </LinearGradient>
 
@@ -321,7 +352,7 @@ export default function MarketplaceScreen() {
                 <TextInput
                   value={searchQuery}
                   onChangeText={setSearchQuery}
-                  placeholder="Search AI agents..."
+                  placeholder={t('searchAgentsPlaceholder')}
                   placeholderTextColor={colors.textSubtle}
                   style={[styles.searchInput, { color: colors.textDark }]}
                 />
@@ -332,40 +363,48 @@ export default function MarketplaceScreen() {
                 )}
               </View>
 
-              <FlatList
-                data={MARKETPLACE_CATEGORIES}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyExtractor={(item) => item}
-                contentContainerStyle={styles.categoryRow}
-                renderItem={({ item }) => {
-                  const active = selectedCategory === item;
-                  return (
-                    <TouchableOpacity
-                      onPress={() => setSelectedCategory(item)}
-                      style={[
-                        styles.categoryChip,
-                        !active && {
-                          backgroundColor: colors.cardBg,
-                          borderColor: colors.cardBorder,
-                        },
-                        active && styles.categoryChipActive,
-                      ]}
-                      activeOpacity={0.8}
-                    >
-                      <Text
+              <View>
+                <FlatList
+                  ref={categoryListRef}
+                  data={MARKETPLACE_CATEGORIES}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  {...categoryScrollProps}
+                  keyExtractor={(item) => item}
+                  contentContainerStyle={styles.categoryRow}
+                  renderItem={({ item }) => {
+                    const active = selectedCategory === item;
+                    return (
+                      <TouchableOpacity
+                        onPress={() => setSelectedCategory(item)}
                         style={[
-                          styles.categoryText,
-                          !active && { color: colors.textMuted },
-                          active && styles.categoryTextActive,
+                          styles.categoryChip,
+                          !active && {
+                            backgroundColor: colors.cardBg,
+                            borderColor: colors.cardBorder,
+                          },
+                          active && styles.categoryChipActive,
                         ]}
+                        activeOpacity={0.8}
                       >
-                        {item}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                }}
-              />
+                        <Text
+                          style={[
+                            styles.categoryText,
+                            !active && { color: colors.textMuted },
+                            active && styles.categoryTextActive,
+                          ]}
+                        >
+                          {getCategoryLabel(item)}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  }}
+                />
+                <HorizontalSlideBar
+                  {...categorySlideBarProps}
+                  style={{ marginBottom: 6 }}
+                />
+              </View>
 
               {errorMsg && (
                 <TouchableOpacity
@@ -384,13 +423,13 @@ export default function MarketplaceScreen() {
               <View style={styles.emptyBox}>
                 <ActivityIndicator size="large" color={colors.primary} />
                 <Text style={[styles.loadingText, { color: colors.textMuted }]}>
-                  Loading AI Mall agents...
+                  {t('loadingAgents')}
                 </Text>
               </View>
             ) : (
               <View style={styles.emptyBox}>
                 <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-                  No matching AI agents found.
+                  {t('noMatchingAgents')}
                 </Text>
               </View>
             )
@@ -430,7 +469,7 @@ export default function MarketplaceScreen() {
                     style={[styles.categoryTagText, { color: colors.primaryText }]}
                     numberOfLines={1}
                   >
-                    {categoryLabel}
+                    {getCategoryLabel(categoryLabel)}
                   </Text>
                 </View>
 
@@ -453,7 +492,7 @@ export default function MarketplaceScreen() {
                     accessibilityLabel={`Use ${item.agentName}`}
                   >
                     <Ionicons name="play" size={11} color="#FFFFFF" />
-                    <Text style={styles.deployText}>Use</Text>
+                    <Text style={styles.deployText}>{t('useBtn')}</Text>
                   </TouchableOpacity>
                 </View>
               </View>

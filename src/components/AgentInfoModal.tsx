@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path, SvgUri } from 'react-native-svg';
+import { TranslationStrings } from '../constants/i18n';
+import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { NormalizedAgent } from '../services/aiMallApi';
 
@@ -39,6 +41,25 @@ const API_CATEGORY_LABEL_MAP: Record<string, string> = {
   upcoming: 'SOON',
   soon: 'SOON',
 };
+
+const API_CATEGORY_KEY_MAP: Record<string, keyof TranslationStrings> = {
+  business: 'catBusiness',
+  'business os': 'catBusiness',
+  'data & intelligence': 'catData',
+  'sales & marketing': 'catSales',
+  'hr & finance': 'catHr',
+  'design & creative': 'catDesign',
+  medical: 'catMedical',
+  'medical & health ai': 'catMedical',
+  upcoming: 'catSoon',
+  soon: 'catSoon',
+};
+
+function getDisplayCategoryKey(raw?: string): keyof TranslationStrings | null {
+  if (!raw) return 'catBusiness';
+  const normalized = raw.trim().toLowerCase();
+  return API_CATEGORY_KEY_MAP[normalized] || null;
+}
 
 function getDisplayCategory(raw?: string): string {
   if (!raw) return 'BUSINESS';
@@ -231,6 +252,7 @@ export function AgentInfoModal({
   onRequireLogin,
 }: AgentInfoModalProps) {
   const { colors } = useTheme();
+  const { t } = useLanguage();
 
   const relatedAgents = useMemo(() => {
     if (!agent) return [];
@@ -247,7 +269,10 @@ export function AgentInfoModal({
 
   if (!agent) return null;
 
-  const categoryLabel = getDisplayCategory(agent.category);
+  const categoryKey = getDisplayCategoryKey(agent.category);
+  const categoryLabel = categoryKey
+    ? t(categoryKey)
+    : getDisplayCategory(agent.category);
   const appLinks = getAgentAppLinks(agent);
   const hasLinks = Boolean(appLinks.playStore || appLinks.appStore || appLinks.web);
   const domainLabel = appLinks.web.replace(/^https?:\/\//, '').replace(/\/$/, '');
@@ -328,7 +353,7 @@ export function AgentInfoModal({
                     </Text>
                   </View>
                   <Text style={[styles.agentDesc, { color: colors.textMuted }]}>
-                    {agent.description || 'Specialized AI agent built for your workflow.'}
+                    {agent.description || t('agentFallbackDesc')}
                   </Text>
                 </View>
               </View>
@@ -337,12 +362,12 @@ export function AgentInfoModal({
                 <View style={[styles.linksDividerWrap, { borderTopColor: colors.borderLight }]}>
                   <View style={styles.linksHeaderRow}>
                     <Text style={[styles.linksHeaderTitle, { color: colors.textMuted }]}>
-                      AVAILABLE ON MOBILE &amp; WEB
+                      {t('agentAvailableOn')}
                     </Text>
                     {appLinks.playStore || appLinks.appStore ? (
                       <View style={[styles.officialPill, { backgroundColor: colors.pillBg }]}>
                         <Text style={[styles.officialPillText, { color: colors.primaryText }]}>
-                          Official Apps
+                          {t('agentOfficialApps')}
                         </Text>
                       </View>
                     ) : null}
@@ -360,7 +385,7 @@ export function AgentInfoModal({
                         >
                           <PlayStoreIcon size={22} />
                           <View style={styles.flex}>
-                            <Text style={styles.storeSub}>GET IT ON</Text>
+                            <Text style={styles.storeSub}>{t('agentGetItOn')}</Text>
                             <Text style={styles.storeTitle}>Google Play</Text>
                           </View>
                           <Ionicons name="open-outline" size={13} color="#94A3B8" />
@@ -377,7 +402,7 @@ export function AgentInfoModal({
                         >
                           <Ionicons name="logo-apple" size={23} color="#FFFFFF" />
                           <View style={styles.flex}>
-                            <Text style={styles.storeSub}>DOWNLOAD ON THE</Text>
+                            <Text style={styles.storeSub}>{t('agentDownloadOn')}</Text>
                             <Text style={styles.storeTitle}>App Store</Text>
                           </View>
                           <Ionicons name="open-outline" size={13} color="#94A3B8" />
@@ -405,7 +430,7 @@ export function AgentInfoModal({
                         style={[styles.webBtnText, { color: colors.primaryText }]}
                         numberOfLines={1}
                       >
-                        Launch Web Version ({domainLabel || 'Open'})
+                        {t('agentLaunchWeb')} ({domainLabel || 'Open'})
                       </Text>
                       <Ionicons name="open-outline" size={13} color={colors.primaryText} />
                     </TouchableOpacity>
@@ -422,12 +447,12 @@ export function AgentInfoModal({
               ]}
             >
               <Text style={[styles.moreHeading, { color: colors.textDark }]}>
-                MORE IN {categoryLabel}
+                {t('agentMoreIn')} {categoryLabel}
               </Text>
 
               {relatedAgents.length === 0 ? (
                 <Text style={[styles.emptyRelated, { color: colors.textMuted }]}>
-                  No other apps in this category yet.
+                  {t('agentNoOtherApps')}
                 </Text>
               ) : (
                 <View style={styles.relatedGrid}>
@@ -457,7 +482,7 @@ export function AgentInfoModal({
                           {other.agentName.toUpperCase()}
                         </Text>
                         <Text style={[styles.relatedAction, { color: colors.primaryText }]}>
-                          VIEW INFO
+                          {t('agentViewInfo')}
                         </Text>
                       </View>
                     </TouchableOpacity>
@@ -484,7 +509,7 @@ export function AgentInfoModal({
                   accessibilityRole="button"
                   accessibilityLabel="Cancel"
                 >
-                  <Text style={styles.cancelBtnText}>CANCEL</Text>
+                  <Text style={styles.cancelBtnText}>{t('agentCancelUpper')}</Text>
                 </TouchableOpacity>
               </View>
             </View>

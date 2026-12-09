@@ -1,6 +1,19 @@
+import { API_BASE_URL } from '../constants/env';
+import { getCurrentDeviceLabel } from '../utils/deviceInfo';
 import { apiClient, resolveAssetUrl, resolveUserAvatarUrl } from './apiClient';
+import { getOrCreateDeviceFingerprint } from './secureStorage';
 
 /* ---------------- User Profile & Personalization ---------------- */
+
+export interface ActiveDeviceSession {
+  fingerprint: string;
+  label: string;
+  ip?: string;
+  firstSeen?: string;
+  lastSeen?: string;
+  isActive?: boolean;
+  isCurrent?: boolean;
+}
 
 export interface UserProfileData {
   id?: string;
@@ -9,11 +22,21 @@ export interface UserProfileData {
   email?: string;
   avatar?: string;
   role?: string;
+  knownDevices?: ActiveDeviceSession[];
   personalizations?: {
     saveHistory?: boolean;
     tone?: string;
     language?: string;
+    languageCode?: string;
+    region?: string;
+    countryCode?: string;
     [key: string]: unknown;
+  };
+  profile?: {
+    settings?: {
+      country?: string;
+      [key: string]: unknown;
+    };
   };
 }
 
@@ -59,6 +82,107 @@ export async function deleteMyAccount(): Promise<void> {
   await apiClient.delete('/user/me');
 }
 
+function normalizeDeviceSessions(
+  devices: ActiveDeviceSession[],
+  currentFingerprint: string
+): ActiveDeviceSession[] {
+  return devices
+    .filter((d) => d && d.fingerprint && d.isActive !== false)
+    .map((d) => ({
+      fingerprint: d.fingerprint,
+      label: d.label || 'Unknown Device',
+      ip: d.ip || '',
+      firstSeen: d.firstSeen,
+      lastSeen: d.lastSeen,
+      isActive: true,
+      isCurrent:
+        Boolean(d.isCurrent) ||
+        (Boolean(currentFingerprint) && d.fingerprint === currentFingerprint),
+    }))
+    .sort((a, b) => {
+      if (Boolean(a.isCurrent) !== Boolean(b.isCurrent)) {
+        return a.isCurrent ? -1 : 1;
+      }
+      return (
+        new Date(b.lastSeen || 0).getTime() - new Date(a.lastSeen || 0).getTime()
+      );
+    });
+}
+
+export async function getActiveSessions(): Promise<ActiveDeviceSession[]> {
+  const currentFingerprint = await getOrCreateDeviceFingerprint();
+
+  try {
+    const { data } = await apiClient.get<{
+      sessions?: ActiveDeviceSession[];
+      currentFingerprint?: string;
+    }>('/auth/sessions');
+    const fp = data?.currentFingerprint || currentFingerprint;
+    if (Array.isArray(data?.sessions)) {
+      return normalizeDeviceSessions(data.sessions, fp);
+    }
+  } catch {
+    // Fallback to /user/profile.knownDevices if /auth/sessions is unavailable
+  }
+
+  const profile = await getUserProfile();
+  const known = Array.isArray(profile.knownDevices) ? profile.knownDevices : [];
+  const normalized = normalizeDeviceSessions(known, currentFingerprint);
+  if (normalized.length > 0) {
+    return normalized;
+  }
+
+  return [
+    {
+      fingerprint: currentFingerprint,
+      label: getCurrentDeviceLabel(),
+      lastSeen: new Date().toISOString(),
+      isActive: true,
+      isCurrent: true,
+    },
+  ];
+}
+
+export async function revokeDeviceSession(
+  fingerprint: string
+): Promise<ActiveDeviceSession[]> {
+  const currentFingerprint = await getOrCreateDeviceFingerprint();
+  const { data } = await apiClient.delete<{
+    sessions?: ActiveDeviceSession[];
+    currentFingerprint?: string;
+  }>(`/auth/sessions/${encodeURIComponent(fingerprint)}`);
+  const fp = data?.currentFingerprint || currentFingerprint;
+  return Array.isArray(data?.sessions)
+    ? normalizeDeviceSessions(data.sessions, fp)
+    : [];
+}
+
+export async function logoutCurrentDeviceSession(
+  explicitToken?: string | null
+): Promise<void> {
+  try {
+    const fingerprint = await getOrCreateDeviceFingerprint();
+    if (explicitToken) {
+      const base = API_BASE_URL.replace(/\/+$/, '');
+      await fetch(`${base}/auth/logout`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${explicitToken}`,
+          'X-Device-Fingerprint': fingerprint,
+          'X-Device-Label': getCurrentDeviceLabel(),
+        },
+        body: JSON.stringify({ fingerprint }),
+      });
+      return;
+    }
+    await apiClient.post('/auth/logout', { fingerprint });
+  } catch {
+    // Best-effort backend session cleanup on logout
+  }
+}
+
 export async function changeMyPassword(payload: {
   currentPassword: string;
   newPassword: string;
@@ -98,7 +222,9 @@ export async function uploadUserFile(file: {
 export async function updatePersonalizations(
   settings: Record<string, unknown>
 ): Promise<unknown> {
-  const { data } = await apiClient.put('/user/personalizations', settings);
+  const { data } = await apiClient.put('/user/personalizations', {
+    personalizations: settings,
+  });
   return data;
 }
 
@@ -308,7 +434,20 @@ export const supportApi = {
     message: string;
     sessionId?: string;
   }): Promise<unknown> {
-    const { data } = await apiClient.post('/support-chat', payload);
+    let chatId = payload.sessionId;
+    if (!chatId) {
+      const { data: chat } = await apiClient.get<{ _id?: string; id?: string }>(
+        '/support-chat/my-chat'
+      );
+      chatId = chat?._id || chat?.id;
+    }
+    if (!chatId) {
+      throw new Error('Unable to start support chat session.');
+    }
+    const { data } = await apiClient.post(
+      `/support-chat/${encodeURIComponent(chatId)}/message`,
+      { text: payload.message }
+    );
     return data;
   },
   async submitFeedback(payload: {

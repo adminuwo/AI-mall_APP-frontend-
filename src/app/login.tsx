@@ -18,6 +18,7 @@ import { AisaLogo } from '../components/AisaLogo';
 import { AppTextInput as TextInput } from '../components/AppTextInput';
 import { GoogleLogo } from '../components/GoogleLogo';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useGoogleAuth } from '../hooks/useGoogleAuth';
 import {
   getStoredRememberedEmail,
@@ -30,6 +31,7 @@ import {
 export default function LoginScreen() {
   const { login } = useAuth();
   const { signInWithGoogle, googleLoading } = useGoogleAuth();
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
@@ -125,12 +127,12 @@ export default function LoginScreen() {
             >
               <AisaLogo size={54} />
 
-              <Text style={styles.title}>WELCOME</Text>
-              <Text style={styles.subtitle}>Sign in to your account</Text>
+              <Text style={styles.title}>{t('welcome')}</Text>
+              <Text style={styles.subtitle}>{t('signInSubtitle')}</Text>
 
               {/* Email Field */}
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>EMAIL ADDRESS</Text>
+                <Text style={styles.fieldLabel}>{t('emailAddress')}</Text>
                 <View style={styles.inputBox}>
                   <View style={styles.inputIconBox}>
                     <Ionicons name="mail-outline" size={16} color="#6366F1" />
@@ -153,7 +155,7 @@ export default function LoginScreen() {
               {/* Password Field */}
               <View style={styles.fieldGroup}>
                 <View style={styles.passwordLabelRow}>
-                  <Text style={styles.fieldLabel}>PASSWORD</Text>
+                  <Text style={styles.fieldLabel}>{t('password')}</Text>
                   <TouchableOpacity
                     onPress={() =>
                       router.push({
@@ -162,7 +164,7 @@ export default function LoginScreen() {
                       })
                     }
                   >
-                    <Text style={styles.forgotText}>FORGOT PASSWORD?</Text>
+                    <Text style={styles.forgotText}>{t('forgotPasswordQ')}</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -173,7 +175,7 @@ export default function LoginScreen() {
                   <TextInput
                     value={password}
                     onChangeText={setPassword}
-                    placeholder="Secure Password"
+                    placeholder={t('securePasswordPlaceholder')}
                     placeholderTextColor="#94A3B8"
                     secureTextEntry={!showPassword}
                     autoComplete="off"
@@ -214,7 +216,7 @@ export default function LoginScreen() {
                     <Ionicons name="checkmark" size={12} color="#FFFFFF" />
                   ) : null}
                 </View>
-                <Text style={styles.rememberText}>Remember me</Text>
+                <Text style={styles.rememberText}>{t('rememberMe')}</Text>
               </TouchableOpacity>
 
               {/* Log In Button */}
@@ -234,7 +236,7 @@ export default function LoginScreen() {
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
                     <>
-                      <Text style={styles.loginBtnText}>Log In</Text>
+                      <Text style={styles.loginBtnText}>{t('signInBtn')}</Text>
                       <View style={styles.loginArrowCircle}>
                         <Ionicons
                           name="arrow-forward"
@@ -250,7 +252,7 @@ export default function LoginScreen() {
               {/* Divider */}
               <View style={styles.dividerRow}>
                 <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>OR CONTINUE WITH</Text>
+                <Text style={styles.dividerText}>{t('orContinueWith')}</Text>
                 <View style={styles.dividerLine} />
               </View>
 
@@ -287,10 +289,10 @@ export default function LoginScreen() {
               {/* Signup Link */}
               <View style={styles.signupRow}>
                 <Text style={styles.signupPrompt}>
-                  DON&apos;T HAVE AN ACCOUNT?{' '}
+                  {t('dontHaveAccount')}{' '}
                 </Text>
                 <TouchableOpacity onPress={() => router.push('/signup')}>
-                  <Text style={styles.signupLink}>Signup</Text>
+                  <Text style={styles.signupLink}>{t('createAccountBtn')}</Text>
                 </TouchableOpacity>
               </View>
             </LinearGradient>
@@ -304,7 +306,7 @@ export default function LoginScreen() {
               <View style={styles.backCircle}>
                 <Ionicons name="arrow-back" size={14} color="#6366F1" />
               </View>
-              <Text style={styles.backDashboardText}>BACK TO DASHBOARD</Text>
+              <Text style={styles.backDashboardText}>{t('backToDashboard')}</Text>
             </TouchableOpacity>
           </ScrollView>
         </KeyboardAvoidingView>

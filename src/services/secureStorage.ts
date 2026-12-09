@@ -10,6 +10,12 @@ const DEVICE_FOLDER_ACCESS_KEY = 'aimall_device_folder_access';
 const SEEN_NOTIFICATIONS_KEY = 'aimall_seen_notification_ids';
 const PUSH_TOKEN_KEY = 'aimall_expo_push_token';
 const REMEMBERED_EMAIL_KEY = 'aimall_remembered_email';
+const LOCALE_PREF_KEY = 'aimall_locale_preference';
+
+export interface StoredLocalePreference {
+  countryCode: string;
+  languageCode: string;
+}
 
 export type CookieConsentChoice = 'all' | 'essential';
 
@@ -191,6 +197,29 @@ export async function setStoredRememberedEmail(email: string | null): Promise<vo
     return;
   }
   await setItem(REMEMBERED_EMAIL_KEY, cleaned);
+}
+
+export async function getStoredLocalePreference(): Promise<StoredLocalePreference | null> {
+  const raw = await getItem(LOCALE_PREF_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<StoredLocalePreference>;
+    if (typeof parsed.countryCode === 'string' && typeof parsed.languageCode === 'string') {
+      return {
+        countryCode: parsed.countryCode,
+        languageCode: parsed.languageCode,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setStoredLocalePreference(
+  pref: StoredLocalePreference
+): Promise<void> {
+  await setItem(LOCALE_PREF_KEY, JSON.stringify(pref));
 }
 
 function generateRandomId(): string {

@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import {
   CookieConsentChoice,
@@ -22,6 +23,7 @@ import { AisaLogo } from './AisaLogo';
  */
 export function CookieConsentModal() {
   const { colors } = useTheme();
+  const { t } = useLanguage();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -63,14 +65,11 @@ export function CookieConsentModal() {
           </View>
 
           <Text style={[styles.title, { color: colors.textDark }]}>
-            Manage Cookie Preferences
+            {t('cookieTitle')}
           </Text>
 
           <Text style={[styles.desc, { color: colors.textMuted }]}>
-            AISA™ uses essential secure storage for login sessions and safety,
-            and optional cookies/storage to remember preferences and improve
-            experience. You can update this anytime in Profile → Privacy &amp;
-            Security.
+            {t('cookieDesc')}
           </Text>
 
           <View
@@ -83,10 +82,10 @@ export function CookieConsentModal() {
             ]}
           >
             <Text style={[styles.infoItem, { color: colors.textDark }]}>
-              • <Text style={styles.bold}>Essential:</Text> Authentication tokens, security &amp; session integrity.
+              • <Text style={styles.bold}>{t('cookieEssentialLabel')}</Text> {t('cookieEssentialDesc')}
             </Text>
             <Text style={[styles.infoItem, { color: colors.textDark }]}>
-              • <Text style={styles.bold}>Non-Essential:</Text> Theme memory, personalization &amp; diagnostics.
+              • <Text style={styles.bold}>{t('cookieNonEssentialLabel')}</Text> {t('cookieNonEssentialDesc')}
             </Text>
           </View>
 
@@ -105,7 +104,7 @@ export function CookieConsentModal() {
                 style={styles.primaryBtn}
               >
                 <Ionicons name="checkmark-circle-outline" size={17} color="#FFFFFF" />
-                <Text style={styles.primaryBtnText}>Accept All</Text>
+                <Text style={styles.primaryBtnText}>{t('acceptAll')}</Text>
               </LinearGradient>
             </TouchableOpacity>
 
@@ -123,7 +122,7 @@ export function CookieConsentModal() {
               accessibilityLabel="Reject Non-Essential Cookies"
             >
               <Text style={[styles.secondaryBtnText, { color: colors.textMuted }]}>
-                Reject Non-Essential
+                {t('rejectNonEssential')}
               </Text>
             </TouchableOpacity>
           </View>

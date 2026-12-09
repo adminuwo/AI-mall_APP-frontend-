@@ -16,56 +16,64 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { TranslationStrings } from '../constants/i18n';
 import { useAuth } from '../context/AuthContext';
 import { AppTextInput as TextInput } from '../components/AppTextInput';
+import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { supportApi } from '../services/userWorkspaceApi';
 
 interface FaqItem {
   id: string;
-  question: string;
-  answer: string;
+  questionKey: keyof TranslationStrings;
+  answerKey: keyof TranslationStrings;
 }
 
-const ISSUE_TYPES = [
-  'General Inquiry',
-  'Technical Support',
-  'Account Access',
-  'Payment Issue',
-  'Refund Request',
-  'Other',
-] as const;
+const ISSUE_OPTIONS: ReadonlyArray<{
+  value:
+    | 'General Inquiry'
+    | 'Technical Support'
+    | 'Account Access'
+    | 'Payment Issue'
+    | 'Refund Request'
+    | 'Other';
+  labelKey: keyof TranslationStrings;
+}> = [
+  { value: 'General Inquiry', labelKey: 'helpIssueGeneral' },
+  { value: 'Technical Support', labelKey: 'helpIssueTech' },
+  { value: 'Account Access', labelKey: 'helpIssueAccount' },
+  { value: 'Payment Issue', labelKey: 'helpIssuePayment' },
+  { value: 'Refund Request', labelKey: 'helpIssueRefund' },
+  { value: 'Other', labelKey: 'helpIssueOther' },
+];
+
+type IssueTypeValue = (typeof ISSUE_OPTIONS)[number]['value'];
 
 const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'what-is',
-    question: 'What is AI-Mall™?',
-    answer:
-      'AI-Mall™ is your central hub for discovering, testing, and deploying specialized AI agents tailored for various business needs and workflows.',
+    questionKey: 'helpFaq1Q',
+    answerKey: 'helpFaq1A',
   },
   {
     id: 'subscription',
-    question: 'How does the subscription work?',
-    answer:
-      'Subscriptions are tiered based on your usage and the complexity of the agents you deploy. You can manage your plan in the Billing section.',
+    questionKey: 'helpFaq2Q',
+    answerKey: 'helpFaq2A',
   },
   {
     id: 'models',
-    question: 'Which AI models are used?',
-    answer:
-      'We utilize a variety of cutting-edge models dynamically routed based on your task across the UWO™ AI ecosystem.',
+    questionKey: 'helpFaq3Q',
+    answerKey: 'helpFaq3A',
   },
   {
     id: 'security',
-    question: 'Is my data secure?',
-    answer:
-      'Yes, we employ encrypted token storage and strict data isolation protocols. Your proprietary data is never used to train public models.',
+    questionKey: 'helpFaq4Q',
+    answerKey: 'helpFaq4A',
   },
   {
     id: 'agents-limit',
-    question: 'How many agents can I use?',
-    answer:
-      'You can explore and use curated specialized AI agents across Business OS, Sales & Marketing, HR & Finance, Legal, and Design directly from Marketplace.',
+    questionKey: 'helpFaq5Q',
+    answerKey: 'helpFaq5A',
   },
 ];
 
@@ -76,16 +84,19 @@ const FAQ_ITEMS: FaqItem[] = [
 export default function HelpSupportScreen() {
   const { user } = useAuth();
   const { colors } = useTheme();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'knowledge' | 'support'>(
     'knowledge'
   );
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [issueType, setIssueType] = useState<(typeof ISSUE_TYPES)[number]>(
+  const [issueType, setIssueType] = useState<IssueTypeValue>(
     'General Inquiry'
   );
   const [issueModalVisible, setIssueModalVisible] = useState(false);
   const [issueText, setIssueText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const selectedIssueOption =
+    ISSUE_OPTIONS.find((opt) => opt.value === issueType) || ISSUE_OPTIONS[0];
 
   const toggleFaq = (id: string) => {
     setExpandedId((prev) => (prev === id ? null : id));
@@ -94,10 +105,7 @@ export default function HelpSupportScreen() {
   const handleSubmitTicket = async () => {
     const trimmedMessage = issueText.trim();
     if (!trimmedMessage) {
-      Alert.alert(
-        'Missing Details',
-        'Please describe your question or issue before submitting.'
-      );
+      Alert.alert(t('helpMissingTitle'), t('helpMissingMsg'));
       return;
     }
 
@@ -111,17 +119,14 @@ export default function HelpSupportScreen() {
         message: trimmedMessage,
         userId: user?.id || user?._id || null,
       });
-      Alert.alert(
-        'Ticket Submitted',
-        'Thank you! Our AI-Mall™ support team has received your ticket and will respond shortly.'
-      );
+      Alert.alert(t('helpSubmittedTitle'), t('helpSubmittedMsg'));
       setIssueText('');
     } catch (err) {
       const msg =
         err instanceof Error
           ? err.message
           : 'Could not submit support ticket right now.';
-      Alert.alert('Support Notice', msg);
+      Alert.alert(t('helpSupportNotice'), msg);
     } finally {
       setSubmitting(false);
     }
@@ -146,7 +151,7 @@ export default function HelpSupportScreen() {
             <Ionicons name="arrow-back" size={20} color={colors.textDark} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: colors.textDark }]}>
-            Help &amp; Support
+            {t('helpSupport')}
           </Text>
           <View style={styles.headerSpacer} />
         </View>
@@ -179,7 +184,7 @@ export default function HelpSupportScreen() {
                   },
                 ]}
               >
-                Knowledge Base
+                {t('knowledgeBase')}
               </Text>
             </TouchableOpacity>
 
@@ -200,7 +205,7 @@ export default function HelpSupportScreen() {
                   },
                 ]}
               >
-                Support Desk
+                {t('supportDesk')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -238,7 +243,7 @@ export default function HelpSupportScreen() {
                         <Text
                           style={[styles.faqQuestion, { color: colors.textDark }]}
                         >
-                          {item.question}
+                          {t(item.questionKey)}
                         </Text>
                         <Ionicons
                           name={isOpen ? 'chevron-up' : 'chevron-down'}
@@ -250,7 +255,7 @@ export default function HelpSupportScreen() {
                         <Text
                           style={[styles.faqAnswer, { color: colors.textMuted }]}
                         >
-                          {item.answer}
+                          {t(item.answerKey)}
                         </Text>
                       )}
                     </TouchableOpacity>
@@ -268,7 +273,7 @@ export default function HelpSupportScreen() {
                 ]}
               >
                 <Text style={[styles.formLabel, { color: colors.textDark }]}>
-                  Issue Type
+                  {t('issueType')}
                 </Text>
                 <TouchableOpacity
                   onPress={() => setIssueModalVisible(true)}
@@ -284,7 +289,7 @@ export default function HelpSupportScreen() {
                   accessibilityLabel="Select issue type"
                 >
                   <Text style={[styles.dropdownValue, { color: colors.textDark }]}>
-                    {issueType}
+                    {t(selectedIssueOption.labelKey)}
                   </Text>
                   <Ionicons
                     name="chevron-down"
@@ -300,12 +305,12 @@ export default function HelpSupportScreen() {
                     { color: colors.textDark },
                   ]}
                 >
-                  Describe your issue
+                  {t('describeIssue')}
                 </Text>
                 <TextInput
                   value={issueText}
                   onChangeText={setIssueText}
-                  placeholder="Provide details about your question or issue..."
+                  placeholder={t('describeIssuePlaceholder')}
                   placeholderTextColor={colors.textSubtle}
                   multiline
                   textAlignVertical="top"
@@ -335,7 +340,7 @@ export default function HelpSupportScreen() {
                     {submitting ? (
                       <ActivityIndicator size="small" color="#FFFFFF" />
                     ) : (
-                      <Text style={styles.submitBtnText}>Submit Ticket</Text>
+                      <Text style={styles.submitBtnText}>{t('submitTicket')}</Text>
                     )}
                   </LinearGradient>
                 </TouchableOpacity>
@@ -364,7 +369,7 @@ export default function HelpSupportScreen() {
             >
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: colors.textDark }]}>
-                  Select Issue Type
+                  {t('helpSelectIssueType')}
                 </Text>
                 <TouchableOpacity
                   onPress={() => setIssueModalVisible(false)}
@@ -374,13 +379,13 @@ export default function HelpSupportScreen() {
                 </TouchableOpacity>
               </View>
 
-              {ISSUE_TYPES.map((option) => {
-                const selected = issueType === option;
+              {ISSUE_OPTIONS.map((option) => {
+                const selected = issueType === option.value;
                 return (
                   <TouchableOpacity
-                    key={option}
+                    key={option.value}
                     onPress={() => {
-                      setIssueType(option);
+                      setIssueType(option.value);
                       setIssueModalVisible(false);
                     }}
                     activeOpacity={0.8}
@@ -404,7 +409,7 @@ export default function HelpSupportScreen() {
                         },
                       ]}
                     >
-                      {option}
+                      {t(option.labelKey)}
                     </Text>
                     {selected ? (
                       <Ionicons

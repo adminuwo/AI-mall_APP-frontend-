@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import {
   getStoredDeviceFolderAccess,
@@ -80,6 +81,7 @@ export async function ensureDeviceFolderPermission(): Promise<boolean> {
  */
 export function DeviceFolderPermissionHost() {
   const { colors } = useTheme();
+  const { t } = useLanguage();
   const [request, setRequest] = useState<PermissionRequest | null>(null);
 
   useEffect(() => {
@@ -142,12 +144,11 @@ export function DeviceFolderPermissionHost() {
           </View>
 
           <Text style={[styles.title, { color: colors.textDark }]}>
-            Allow Folder &amp; File Access?
+            {t('folderPermTitle')}
           </Text>
 
           <Text style={[styles.desc, { color: colors.textMuted }]}>
-            AISA™ would like permission to access and open your device
-            folders so you can browse and upload photos or documents.
+            {t('folderPermDesc')}
           </Text>
 
           <View style={styles.btnRow}>
@@ -166,7 +167,7 @@ export function DeviceFolderPermissionHost() {
               accessibilityLabel="Don't Allow"
             >
               <Text style={[styles.secondaryBtnText, { color: colors.textMuted }]}>
-                Don&apos;t Allow
+                {t('dontAllow')}
               </Text>
             </TouchableOpacity>
 
@@ -183,7 +184,7 @@ export function DeviceFolderPermissionHost() {
                 end={{ x: 1, y: 0 }}
                 style={styles.primaryBtn}
               >
-                <Text style={styles.primaryBtnText}>Allow Access</Text>
+                <Text style={styles.primaryBtnText}>{t('allowAccess')}</Text>
               </LinearGradient>
             </TouchableOpacity>
           </View>

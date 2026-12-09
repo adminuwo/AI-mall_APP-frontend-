@@ -24,6 +24,8 @@ import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
+  useAudioPlayer,
+  useAudioPlayerStatus,
   useAudioRecorder,
   useAudioStream,
 } from 'expo-audio';
@@ -36,8 +38,10 @@ import { ensureDeviceFolderPermission } from '../components/DeviceFolderPermissi
 import { GoogleVoiceWave } from '../components/GoogleVoiceWave';
 import { LoginRequiredModal } from '../components/LoginRequiredModal';
 import { MarkdownMessage } from '../components/MarkdownMessage';
-import { COLORS, SUGGESTIONS } from '../constants/theme';
+import { TranslationStrings } from '../constants/i18n';
+import { COLORS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import {
   getSpeechNormalizedLevel,
@@ -48,12 +52,15 @@ import { dismissKeyboardOnOutsideTap } from '../utils/keyboardDismiss';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
-const SUGGESTION_ICONS: Record<string, IoniconName> = {
-  'Help me write an email': 'mail-outline',
-  'Create a business plan': 'briefcase-outline',
-  'Explain something simply': 'bulb-outline',
-  'Help me solve a problem': 'extension-puzzle-outline',
-};
+const SUGGESTION_ITEMS: Array<{
+  key: keyof TranslationStrings;
+  icon: IoniconName;
+}> = [
+  { key: 'suggestionEmail', icon: 'mail-outline' },
+  { key: 'suggestionPlan', icon: 'briefcase-outline' },
+  { key: 'suggestionExplain', icon: 'bulb-outline' },
+  { key: 'suggestionProblem', icon: 'extension-puzzle-outline' },
+];
 import { API_BASE_URL } from '../constants/env';
 import {
   ChatSession,
@@ -152,6 +159,18 @@ function getSpeechRecognitionModule():
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const mod = require('expo-speech-recognition') as typeof import('expo-speech-recognition');
     return mod.ExpoSpeechRecognitionModule;
+  } catch {
+    return null;
+  }
+}
+
+function getSpeechModule(): typeof import('expo-speech') | null {
+  const available =
+    Platform.OS === 'web' || Boolean(requireOptionalNativeModule('ExpoSpeech'));
+  if (!available) return null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('expo-speech') as typeof import('expo-speech');
   } catch {
     return null;
   }
@@ -291,6 +310,7 @@ export default function ChatScreen() {
   const { width } = useWindowDimensions();
   const { user, isAuthenticated } = useAuth();
   const { colors } = useTheme();
+  const { language, t } = useLanguage();
   const params = useLocalSearchParams<{
     initialPrompt?: string;
     sessionId?: string;
@@ -324,6 +344,11 @@ export default function ChatScreen() {
   const copyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chatInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const ttsPlayer = useAudioPlayer(null);
+  const ttsStatus = useAudioPlayerStatus(ttsPlayer);
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const [synthesizingMessageId, setSynthesizingMessageId] = useState<string | null>(null);
+  const webTtsAudioRef = useRef<HTMLAudioElement | null>(null);
   const isRecordingRef = useRef(false);
   const voiceSessionSeqRef = useRef(0);
   const voicePrefixRef = useRef('');
@@ -685,10 +710,10 @@ export default function ChatScreen() {
 
   const handleDeleteSingleMessage = (msg: ChatMessage) => {
     if (!activeSessionId || !msg.backendId) return;
-    Alert.alert('Delete Message', 'Remove this message from the chat?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('deleteMessageTitle'), t('deleteMessageMsg'), [
+      { text: t('cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('deleteLabel'),
         style: 'destructive',
         onPress: async () => {
           try {
@@ -702,6 +727,124 @@ export default function ChatScreen() {
         },
       },
     ]);
+  };
+
+  useEffect(() => {
+    if (ttsStatus.didJustFinish) {
+      setSpeakingMessageId(null);
+    }
+  }, [ttsStatus.didJustFinish]);
+
+  const stopTtsPlayback = useCallback(() => {
+    setSpeakingMessageId(null);
+    setSynthesizingMessageId(null);
+    try {
+      ttsPlayer.pause();
+    } catch {
+      // Ignore player pause errors
+    }
+    if (webTtsAudioRef.current) {
+      try {
+        webTtsAudioRef.current.pause();
+        webTtsAudioRef.current = null;
+      } catch {
+        // Ignore
+      }
+    }
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore
+      }
+    }
+    const speech = getSpeechModule();
+    if (speech) {
+      void speech.stop().catch(() => {});
+    }
+  }, [ttsPlayer]);
+
+  const handleSpeakMessage = async (msg: ChatMessage) => {
+    if (!msg.text.trim()) return;
+    if (speakingMessageId === msg.id) {
+      stopTtsPlayback();
+      return;
+    }
+    stopTtsPlayback();
+    try {
+      const cleanText = msg.text.replace(/[#*_`~>]/g, ' ').replace(/\s+/g, ' ').trim();
+      const speech = getSpeechModule();
+      if (speech) {
+        setSpeakingMessageId(msg.id);
+        if (Platform.OS !== 'web') {
+          await setAudioModeAsync({
+            allowsRecording: false,
+            playsInSilentMode: true,
+          }).catch(() => {});
+        }
+        await speech.stop().catch(() => {});
+        speech.speak(cleanText, {
+          language: language.sttLocale || language.ttsLocale,
+          rate: 1.0,
+          onDone: () => setSpeakingMessageId((prev) => (prev === msg.id ? null : prev)),
+          onStopped: () => setSpeakingMessageId((prev) => (prev === msg.id ? null : prev)),
+          onError: () => setSpeakingMessageId((prev) => (prev === msg.id ? null : prev)),
+        });
+        return;
+      }
+
+      setSynthesizingMessageId(msg.id);
+      try {
+        const dataUri = await voiceApi.synthesizeSpeechDataUri(
+          cleanText,
+          language.ttsLocale
+        );
+        setSynthesizingMessageId(null);
+        setSpeakingMessageId(msg.id);
+
+        if (Platform.OS === 'web' && typeof Audio !== 'undefined') {
+          const audio = new Audio(dataUri);
+          webTtsAudioRef.current = audio;
+          audio.onended = () => setSpeakingMessageId(null);
+          await audio.play();
+          return;
+        }
+
+        await setAudioModeAsync({
+          allowsRecording: false,
+          playsInSilentMode: true,
+        });
+        ttsPlayer.replace({ uri: dataUri });
+        ttsPlayer.play();
+        return;
+      } catch (serverTtsErr) {
+        if (
+          Platform.OS === 'web' &&
+          typeof window !== 'undefined' &&
+          'speechSynthesis' in window &&
+          typeof SpeechSynthesisUtterance !== 'undefined'
+        ) {
+          setSynthesizingMessageId(null);
+          setSpeakingMessageId(msg.id);
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(cleanText);
+          utterance.lang = language.sttLocale || language.ttsLocale;
+          utterance.onend = () => setSpeakingMessageId(null);
+          utterance.onerror = () => setSpeakingMessageId(null);
+          window.speechSynthesis.speak(utterance);
+          return;
+        }
+        throw serverTtsErr;
+      }
+    } catch (err) {
+      stopTtsPlayback();
+      const errMsg = err instanceof Error ? err.message : 'Unable to play voice audio.';
+      const friendly =
+        errMsg.includes('HTTP 500') || errMsg.includes('HTTP 503')
+          ? `Free on-device voice playback (expo-speech) requires rebuilding the Android APK once via GitHub Actions.`
+          : errMsg;
+      Alert.alert(t('listen'), friendly);
+    }
   };
 
   const handleCopyMessage = async (msg: ChatMessage) => {
@@ -939,9 +1082,16 @@ export default function ChatScreen() {
     try {
       const res = await sendChatMessage({
         content: effectivePrompt,
+        displayContent: effectivePrompt,
         message: effectivePrompt,
         sessionId: activeSessionId,
         history,
+        language: language.name,
+        ...(language.code !== 'en'
+          ? {
+              systemInstruction: `You are AISA™, a helpful AI assistant. Respond naturally in ${language.name} (${language.nativeLabel}) unless the user explicitly requests a different language.`,
+            }
+          : {}),
         ...(currentAttachment?.kind === 'image'
           ? {
               image: [
@@ -1073,7 +1223,7 @@ export default function ChatScreen() {
       if (result.canceled || !result.assets?.[0]) return;
       const doc = result.assets[0];
       if (doc.size && doc.size > 10 * 1024 * 1024) {
-        Alert.alert('File Too Large', 'Please choose a document under 10 MB.');
+        Alert.alert(t('fileTooLargeTitle'), t('fileTooLargeMsg'));
         return;
       }
       const base64Data = await uriToBase64(doc.uri);
@@ -1092,11 +1242,11 @@ export default function ChatScreen() {
 
   const handleAttachment = () => {
     if (!requireLoginPrompt('upload files for analysis')) return;
-    Alert.alert('Upload to Analyze', 'Choose a photo or document:', [
-      { text: 'Take Photo', onPress: () => void pickPhoto('camera') },
-      { text: 'Choose Photo', onPress: () => void pickPhoto('gallery') },
-      { text: 'Upload Document', onPress: () => void pickDocument() },
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('uploadToAnalyze'), '', [
+      { text: t('takePhoto'), onPress: () => void pickPhoto('camera') },
+      { text: t('choosePhoto'), onPress: () => void pickPhoto('gallery') },
+      { text: t('uploadDocument'), onPress: () => void pickDocument() },
+      { text: t('cancel'), style: 'cancel' },
     ]);
   };
 
@@ -1129,7 +1279,8 @@ export default function ChatScreen() {
       const liveText = await voiceApi.transcribeAudioBase64(
         wavDataUri,
         'audio/wav',
-        'voice_live.wav'
+        'voice_live.wav',
+        language.whisperCode
       );
 
       if (sessionSeq !== voiceSessionSeqRef.current || !isRecordingRef.current) {
@@ -1181,7 +1332,7 @@ export default function ChatScreen() {
         void runLiveTranscriptionPassRef.current();
       }
     }
-  }, []);
+  }, [language.whisperCode]);
 
   runLiveTranscriptionPassRef.current = runLiveTranscriptionPass;
 
@@ -1200,7 +1351,7 @@ export default function ChatScreen() {
 
     if (!hadUntranscribedAudio) {
       if (!committedTranscriptRef.current && !latestWindowTranscriptRef.current) {
-        Alert.alert('Voice Input', 'Could not detect speech. Please try again.');
+        Alert.alert(t('voiceInputTitle'), t('voiceNoSpeechMsg'));
       }
       return;
     }
@@ -1211,7 +1362,8 @@ export default function ChatScreen() {
       const finalText = await voiceApi.transcribeAudioBase64(
         wavDataUri,
         'audio/wav',
-        `voice_${Date.now()}.wav`
+        `voice_${Date.now()}.wav`,
+        language.whisperCode
       );
       if (stopSeq !== voiceSessionSeqRef.current) return;
       const resolvedSegment = finalText || latestWindowTranscriptRef.current;
@@ -1224,7 +1376,7 @@ export default function ChatScreen() {
           )
         );
       } else if (!committedTranscriptRef.current) {
-        Alert.alert('Voice Input', 'Could not detect speech. Please try again.');
+        Alert.alert(t('voiceInputTitle'), t('voiceNoSpeechMsg'));
       }
     } catch (err) {
       if (!committedTranscriptRef.current && !latestWindowTranscriptRef.current) {
@@ -1234,7 +1386,7 @@ export default function ChatScreen() {
     } finally {
       setTranscribing(false);
     }
-  }, [stopLiveVoiceCapture]);
+  }, [language.whisperCode, stopLiveVoiceCapture]);
 
   finishAudioStreamVoiceRef.current = finishAudioStreamVoice;
 
@@ -1257,14 +1409,14 @@ export default function ChatScreen() {
           await audioRecorder.stop();
           const uri = audioRecorder.uri;
           if (!uri) {
-            Alert.alert('Voice Input', 'No audio was recorded. Please try again.');
+            Alert.alert(t('voiceInputTitle'), t('voiceNoAudioMsg'));
             return;
           }
-          const text = await voiceApi.transcribeAudio(uri);
+          const text = await voiceApi.transcribeAudio(uri, language.whisperCode);
           if (text) {
             setInputText((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
           } else {
-            Alert.alert('Voice Input', 'Could not detect speech. Please try again.');
+            Alert.alert(t('voiceInputTitle'), t('voiceNoSpeechMsg'));
           }
         } catch (err) {
           const msg = err instanceof Error ? err.message : 'Voice transcription failed.';
@@ -1291,7 +1443,7 @@ export default function ChatScreen() {
           const recognition = new SpeechCtor();
           recognition.continuous = false;
           recognition.interimResults = true;
-          recognition.lang = resolveDeviceLocale();
+          recognition.lang = language.sttLocale || resolveDeviceLocale();
           recognition.onresult = (event) => {
             let transcript = '';
             for (let i = 0; i < event.results.length; i++) {
@@ -1386,7 +1538,7 @@ export default function ChatScreen() {
             voiceLevelAnim.setValue(0.15);
             setIsRecording(true);
             speechMod.start({
-              lang: resolveDeviceLocale(),
+              lang: language.sttLocale || resolveDeviceLocale(),
               interimResults: true,
               continuous: false,
               addsPunctuation: true,
@@ -1417,7 +1569,9 @@ export default function ChatScreen() {
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
         <AppHeader
           userName={
-            user?.name ? `HI! ${user.name.toUpperCase()}` : 'HI! GUEST'
+            user?.name
+              ? `${t('hiPrefix')} ${user.name.toUpperCase()}`
+              : `${t('hiPrefix')} ${t('guest').toUpperCase()}`
           }
           onShareChat={
             messages.length > 0 ? () => void handleShareConversation() : undefined
@@ -1450,6 +1604,25 @@ export default function ChatScreen() {
                 />
 
                 <View style={styles.welcomeBrandRow}>
+                  <View style={styles.welcomeAisaWordmark}>
+                    <Text
+                      style={[
+                        styles.welcomeTitle,
+                        { color: colors.textDark },
+                        isCompact && styles.welcomeTitleCompact,
+                      ]}
+                    >
+                      AISA
+                    </Text>
+                    <Text
+                      style={[
+                        styles.welcomeTm,
+                        { color: colors.textDark },
+                      ]}
+                    >
+                      TM
+                    </Text>
+                  </View>
                   <Text
                     style={[
                       styles.welcomeTitle,
@@ -1457,47 +1630,42 @@ export default function ChatScreen() {
                       isCompact && styles.welcomeTitleCompact,
                     ]}
                   >
-                    AISA
-                  </Text>
-                  <Text
-                    style={[
-                      styles.welcomeTm,
-                      { color: colors.textDark },
-                    ]}
-                  >
-                    TM
+                    Assistant
                   </Text>
                 </View>
 
                 <Text style={[styles.welcomeDesc, { color: colors.textMuted }]}>
-                  Your smart assistant for ideas, answers, and everyday tasks.
+                  {t('chatGreeting')}
                 </Text>
 
                 <View style={styles.suggestionsList}>
-                  {SUGGESTIONS.map((item) => (
-                    <TouchableOpacity
-                      key={item}
-                      style={[
-                        styles.suggestionPill,
-                        {
-                          backgroundColor: colors.suggestionBg,
-                          borderColor: colors.suggestionBorder,
-                        },
-                      ]}
-                      onPress={() => sendMessage(item)}
-                      activeOpacity={0.78}
-                      accessibilityRole="button"
-                    >
-                      <Ionicons
-                        name={SUGGESTION_ICONS[item] ?? 'chatbubble-ellipses-outline'}
-                        size={16}
-                        color={colors.primaryText}
-                      />
-                      <Text style={[styles.suggestionText, { color: colors.primaryText }]}>
-                        {item}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                  {SUGGESTION_ITEMS.map((item) => {
+                    const label = t(item.key);
+                    return (
+                      <TouchableOpacity
+                        key={item.key}
+                        style={[
+                          styles.suggestionPill,
+                          {
+                            backgroundColor: colors.suggestionBg,
+                            borderColor: colors.suggestionBorder,
+                          },
+                        ]}
+                        onPress={() => sendMessage(label)}
+                        activeOpacity={0.78}
+                        accessibilityRole="button"
+                      >
+                        <Ionicons
+                          name={item.icon}
+                          size={16}
+                          color={colors.primaryText}
+                        />
+                        <Text style={[styles.suggestionText, { color: colors.primaryText }]}>
+                          {label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
               </View>
             </ScrollView>
@@ -1521,6 +1689,8 @@ export default function ChatScreen() {
                 const isUser = item.role === 'user';
                 const isCopied = copiedMessageId === item.id;
                 const isEditing = editingMessageId === item.id;
+                const isSpeaking = speakingMessageId === item.id;
+                const isSynthesizing = synthesizingMessageId === item.id;
                 const rating = feedbackMap[item.id];
                 const bubble = (
                   <View
@@ -1636,6 +1806,24 @@ export default function ChatScreen() {
                             size={15}
                             color={isCopied ? colors.primary : colors.textMuted}
                           />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => void handleSpeakMessage(item)}
+                          disabled={isSynthesizing}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                          style={styles.msgActionBtn}
+                          accessibilityRole="button"
+                          accessibilityLabel={isSpeaking ? t('stopAudio') : t('listen')}
+                        >
+                          {isSynthesizing ? (
+                            <ActivityIndicator size="small" color={colors.primary} />
+                          ) : (
+                            <Ionicons
+                              name={isSpeaking ? 'stop-circle-outline' : 'volume-high-outline'}
+                              size={16}
+                              color={isSpeaking ? colors.primary : colors.textMuted}
+                            />
+                          )}
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={() => void handleShareMessage(item)}
@@ -1764,12 +1952,12 @@ export default function ChatScreen() {
                 }}
                 placeholder={
                   isRecording
-                    ? 'Speak now — words appear here live...'
+                    ? t('speakNowPlaceholder')
                     : transcribing
-                      ? 'Finalizing voice...'
+                      ? t('finalizingVoicePlaceholder')
                       : isAuthenticated
-                        ? 'Ask AISA'
-                        : 'Sign in to chat with AISA'
+                        ? t('askPlaceholder')
+                        : t('signInToChatPlaceholder')
                 }
                 placeholderTextColor={colors.textSubtle}
                 style={[styles.textInput, { color: colors.textDark }]}
@@ -1841,7 +2029,7 @@ export default function ChatScreen() {
             <View style={[styles.modalCard, { backgroundColor: colors.cardBg }]}>
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: colors.textDark }]}>
-                  Chat Sessions
+                  {t('chatSessionsTitle')}
                 </Text>
                 <TouchableOpacity
                   onPress={() => setSessionsModalVisible(false)}
@@ -1858,7 +2046,7 @@ export default function ChatScreen() {
                 />
               ) : sessions.length === 0 ? (
                 <Text style={[styles.emptySessions, { color: colors.textMuted }]}>
-                  No saved chat sessions yet.
+                  {t('noSavedSessions')}
                 </Text>
               ) : (
                 <FlatList
@@ -1889,7 +2077,7 @@ export default function ChatScreen() {
                             style={[styles.sessionTitle, { color: colors.textDark }]}
                             numberOfLines={1}
                           >
-                            {item.title || 'Untitled Chat'}
+                            {item.title || t('untitledChat')}
                           </Text>
                         </TouchableOpacity>
 
@@ -1939,12 +2127,12 @@ export default function ChatScreen() {
           >
             <View style={[styles.modalCard, { backgroundColor: colors.cardBg }]}>
               <Text style={[styles.modalTitle, { color: colors.textDark }]}>
-                Rename Session
+                {t('renameSessionTitle')}
               </Text>
               <TextInput
                 value={renameText}
                 onChangeText={setRenameText}
-                placeholder="Enter session title"
+                placeholder={t('enterSessionTitlePlaceholder')}
                 placeholderTextColor={colors.textSubtle}
                 style={[
                   styles.renameInput,
@@ -1964,14 +2152,14 @@ export default function ChatScreen() {
                   ]}
                 >
                   <Text style={[styles.renameCancelText, { color: colors.textMuted }]}>
-                    Cancel
+                    {t('cancel')}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={handleConfirmRename}
                   style={[styles.renameSaveBtn, { backgroundColor: colors.primary }]}
                 >
-                  <Text style={styles.renameSaveText}>Save</Text>
+                  <Text style={styles.renameSaveText}>{t('save')}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -2003,7 +2191,7 @@ export default function ChatScreen() {
                 ]}
               >
                 <Text style={[styles.versionsTitle, { color: colors.textDark }]}>
-                  Versions
+                  {t('versionsTitle')}
                 </Text>
                 <TouchableOpacity
                   onPress={() => setVersionsModalState(null)}
@@ -2233,23 +2421,27 @@ const styles = StyleSheet.create({
   },
   welcomeBrandRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
     marginTop: 14,
+    paddingHorizontal: 8,
+  },
+  welcomeAisaWordmark: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
   },
   welcomeTitle: {
-    fontSize: 22,
+    fontSize: 21,
     lineHeight: 26,
     fontWeight: '800',
     color: COLORS.textDark,
-    letterSpacing: 1.2,
-    fontFamily: Platform.select({
-      ios: 'Menlo',
-      android: 'monospace',
-      default: 'monospace',
-    }),
+    letterSpacing: 0.4,
+    paddingRight: 2,
   },
   welcomeTitleCompact: {
-    fontSize: 19,
+    fontSize: 18.5,
     lineHeight: 23,
   },
   welcomeTm: {
@@ -2257,7 +2449,8 @@ const styles = StyleSheet.create({
     lineHeight: 11,
     fontWeight: '800',
     marginTop: 1,
-    marginLeft: 2,
+    marginLeft: 1.5,
+    paddingRight: 2,
   },
   welcomeDesc: {
     marginTop: 14,

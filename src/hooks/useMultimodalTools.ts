@@ -11,7 +11,10 @@ export function useMultimodalTools() {
   >(null);
   const [toolError, setToolError] = useState<string | null>(null);
 
-  const runVoice = async (payload: Record<string, unknown>, subPath = '') => {
+  const runVoice = async (
+    payload: Record<string, unknown>,
+    subPath = '/transcribe'
+  ) => {
     try {
       setBusyTool('voice');
       setToolError(null);
@@ -25,7 +28,7 @@ export function useMultimodalTools() {
     }
   };
 
-  const generateImage = async (prompt: string, subPath = '') => {
+  const generateImage = async (prompt: string, subPath = '/generate') => {
     try {
       setBusyTool('image');
       setToolError(null);
@@ -39,7 +42,7 @@ export function useMultimodalTools() {
     }
   };
 
-  const generateVideo = async (prompt: string, subPath = '') => {
+  const generateVideo = async (prompt: string, subPath = '/generate') => {
     try {
       setBusyTool('video');
       setToolError(null);
@@ -53,7 +56,10 @@ export function useMultimodalTools() {
     }
   };
 
-  const analyzePdf = async (payload: Record<string, unknown>, subPath = '') => {
+  const analyzePdf = async (
+    payload: Record<string, unknown>,
+    subPath = '/analyze'
+  ) => {
     try {
       setBusyTool('pdf');
       setToolError(null);

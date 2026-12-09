@@ -20,31 +20,61 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { AiMallLogo } from '../components/AiMallLogo';
+import { AisaLogo } from '../components/AisaLogo';
 import { AppTextInput as TextInput } from '../components/AppTextInput';
 import { ensureDeviceFolderPermission } from '../components/DeviceFolderPermissionModal';
 import { LegalPoliciesModal } from '../components/LegalPoliciesModal';
+import { COUNTRY_REGIONS, LANGUAGE_OPTIONS } from '../constants/i18n';
 import { COLORS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { AppThemeName, useTheme } from '../context/ThemeContext';
 import { resolveAssetUrl, resolveUserAvatarUrl } from '../services/apiClient';
 import { setStoredRememberedEmail } from '../services/secureStorage';
+import { getCurrentDeviceLabel } from '../utils/deviceInfo';
 import { dismissKeyboardOnOutsideTap } from '../utils/keyboardDismiss';
 import {
+  ActiveDeviceSession,
   changeMyPassword,
   deleteMyAccount,
+  getActiveSessions,
   getUserProfile,
+  revokeDeviceSession,
   updatePersonalizations,
   updateUserProfile,
   uploadUserAvatar,
 } from '../services/userWorkspaceApi';
 
-function getCurrentDeviceLabel(): string {
-  const name = Constants.deviceName?.trim();
-  if (name) return name;
-  if (Platform.OS === 'android') return 'Android Device';
-  if (Platform.OS === 'ios') return 'iOS Device';
-  return 'Web Browser';
+function formatDeviceLastSeen(iso?: string, isCurrent?: boolean): string {
+  if (isCurrent) return 'Active Now';
+  if (!iso) return 'Active';
+  const ts = new Date(iso).getTime();
+  if (!Number.isFinite(ts) || ts <= 0) return 'Active';
+  const diffMs = Math.max(0, Date.now() - ts);
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 2) return 'Active Now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(ts).toLocaleDateString();
+}
+
+function getDeviceIconName(
+  device: ActiveDeviceSession
+): 'laptop-outline' | 'phone-portrait-outline' {
+  const fp = (device.fingerprint || '').toLowerCase();
+  const label = (device.label || '').toLowerCase();
+  if (
+    fp.startsWith('aimall-web-') ||
+    /\b(web|browser|windows|mac|linux|desktop|laptop|chrome|firefox|safari)\b/.test(
+      label
+    )
+  ) {
+    return 'laptop-outline';
+  }
+  return 'phone-portrait-outline';
 }
 
 /**
@@ -53,6 +83,15 @@ function getCurrentDeviceLabel(): string {
 export default function ProfileScreen() {
   const { user, isAuthenticated, updateLocalUser, logout } = useAuth();
   const { themeName, colors, setThemeName } = useTheme();
+  const {
+    country,
+    language,
+    regionalLanguages,
+    allLanguages,
+    setCountryByCode,
+    setLanguageByCode,
+    t,
+  } = useLanguage();
   const [name, setName] = useState(user?.name || 'Guest');
   const [email, setEmail] = useState(user?.email || 'Not signed in');
   const [avatarUrl, setAvatarUrl] = useState<string | undefined>(
@@ -67,6 +106,14 @@ export default function ProfileScreen() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   const [showActiveSessions, setShowActiveSessions] = useState(false);
+  const [countryModalVisible, setCountryModalVisible] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
+  const [languageModalVisible, setLanguageModalVisible] = useState(false);
+  const [showAllLangsInPicker, setShowAllLangsInPicker] = useState(false);
+  const [activeSessions, setActiveSessions] = useState<ActiveDeviceSession[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
+  const [revokingFingerprint, setRevokingFingerprint] = useState<string | null>(null);
   const [legalModalVisible, setLegalModalVisible] = useState(false);
   const [aboutModalVisible, setAboutModalVisible] = useState(false);
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
@@ -88,8 +135,43 @@ export default function ProfileScreen() {
     setAvatarUrl(resolveUserAvatarUrl(user?.avatar) ?? undefined);
   }, [user?.name, user?.email, user?.avatar]);
 
+  const loadActiveSessions = async () => {
+    if (!isAuthenticated) {
+      setActiveSessions([]);
+      setSessionsError(null);
+      return;
+    }
+    try {
+      setLoadingSessions(true);
+      setSessionsError(null);
+      const list = await getActiveSessions();
+      setActiveSessions(list);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to load active devices.';
+      setSessionsError(msg);
+      if (activeSessions.length === 0) {
+        setActiveSessions([
+          {
+            fingerprint: 'local-current',
+            label: getCurrentDeviceLabel(),
+            lastSeen: new Date().toISOString(),
+            isActive: true,
+            isCurrent: true,
+          },
+        ]);
+      }
+    } finally {
+      setLoadingSessions(false);
+    }
+  };
+
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated) {
+      setActiveSessions([]);
+      return;
+    }
+    void loadActiveSessions();
     (async () => {
       try {
         const profile = await getUserProfile();
@@ -116,13 +198,13 @@ export default function ProfileScreen() {
 
   const handleRemoveAvatar = () => {
     if (!avatarUrl) {
-      Alert.alert('No Photo', 'No profile photo is currently set.');
+      Alert.alert(t('noPhotoTitle'), t('noPhotoMsg'));
       return;
     }
-    Alert.alert('Remove Photo', 'Remove your current profile photo?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('removePhotoTitle'), t('removePhotoMsg'), [
+      { text: t('cancel'), style: 'cancel' },
       {
-        text: 'Remove',
+        text: t('removePhoto'),
         style: 'destructive',
         onPress: async () => {
           setAvatarUrl(undefined);
@@ -164,21 +246,21 @@ export default function ProfileScreen() {
 
   const handleChangePhoto = () => {
     if (!isAuthenticated) {
-      Alert.alert('Login Required', 'Please sign in to update your profile photo.', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Sign In', onPress: () => router.push('/login') },
+      Alert.alert(t('loginRequiredTitle'), t('loginRequiredPhoto'), [
+        { text: t('cancel'), style: 'cancel' },
+        { text: t('signIn'), onPress: () => router.push('/login') },
       ]);
       return;
     }
 
-    Alert.alert('Profile Photo', 'Choose how you want to set your photo:', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('profilePhotoTitle'), t('profilePhotoMsg'), [
+      { text: t('cancel'), style: 'cancel' },
       {
-        text: 'Take Photo',
+        text: t('takePhoto'),
         onPress: async () => {
           const perm = await ImagePicker.requestCameraPermissionsAsync();
           if (!perm.granted) {
-            Alert.alert('Permission Required', 'Camera permission is needed to take a photo.');
+            Alert.alert(t('permRequiredTitle'), t('cameraPermMsg'));
             return;
           }
           const result = await ImagePicker.launchCameraAsync({
@@ -192,13 +274,13 @@ export default function ProfileScreen() {
         },
       },
       {
-        text: 'Choose from Gallery',
+        text: t('choosePhoto'),
         onPress: async () => {
           const folderAllowed = await ensureDeviceFolderPermission();
           if (!folderAllowed) return;
           const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
           if (!perm.granted) {
-            Alert.alert('Permission Required', 'Gallery permission is needed to choose a photo.');
+            Alert.alert(t('permRequiredTitle'), t('galleryPermMsg'));
             return;
           }
           const result = await ImagePicker.launchImageLibraryAsync({
@@ -217,21 +299,21 @@ export default function ProfileScreen() {
   const handleSaveDisplayName = async () => {
     const trimmed = displayNameInput.trim();
     if (!trimmed) {
-      Alert.alert('Invalid Name', 'Display name cannot be empty.');
+      Alert.alert(t('invalidNameTitle'), t('invalidNameMsg'));
       return;
     }
     setName(trimmed);
     updateLocalUser({ name: trimmed });
 
     if (!isAuthenticated) {
-      Alert.alert('Saved Locally', 'Display name updated.');
+      Alert.alert(t('savedLocallyTitle'), t('displayNameUpdatedMsg'));
       return;
     }
 
     try {
       setSavingName(true);
       await updateUserProfile({ name: trimmed });
-      Alert.alert('Saved', 'Your display name has been updated.');
+      Alert.alert(t('savedTitle'), t('displayNameSavedMsg'));
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Could not update display name.';
@@ -243,15 +325,15 @@ export default function ProfileScreen() {
 
   const handleSubmitChangePassword = async () => {
     if (!currentPassword.trim() || !newPassword.trim()) {
-      Alert.alert('Missing Fields', 'Please fill in current and new password.');
+      Alert.alert(t('missingFieldsTitle'), t('fillPasswordsMsg'));
       return;
     }
     if (newPassword.length < 6) {
-      Alert.alert('Invalid Password', 'New password must be at least 6 characters.');
+      Alert.alert(t('invalidPasswordTitle'), t('passwordMin6Msg'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      Alert.alert('Mismatch', 'New password and confirm password do not match.');
+      Alert.alert(t('mismatchTitle'), t('passwordMismatchMsg'));
       return;
     }
     try {
@@ -264,7 +346,7 @@ export default function ProfileScreen() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      Alert.alert('Success', msg);
+      Alert.alert(t('successTitle'), msg);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to change password.';
       Alert.alert('Password Error', msg);
@@ -274,7 +356,53 @@ export default function ProfileScreen() {
   };
 
   const handleActiveSessionsPress = () => {
-    setShowActiveSessions((prev) => !prev);
+    setShowActiveSessions((prev) => {
+      const next = !prev;
+      if (next && isAuthenticated) {
+        void loadActiveSessions();
+      }
+      return next;
+    });
+  };
+
+  const handleRevokeDevice = (device: ActiveDeviceSession) => {
+    if (device.isCurrent) {
+      setShowActiveSessions(false);
+      handleLogOut();
+      return;
+    }
+    Alert.alert(
+      t('logOutDeviceTitle'),
+      `${device.label} — ${t('logOutDeviceMsgPrefix')}`,
+      [
+        { text: t('cancel'), style: 'cancel' },
+        {
+          text: t('logOut'),
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setRevokingFingerprint(device.fingerprint);
+              const updated = await revokeDeviceSession(device.fingerprint);
+              if (updated.length > 0) {
+                setActiveSessions(updated);
+              } else {
+                setActiveSessions((prev) =>
+                  prev.filter((d) => d.fingerprint !== device.fingerprint)
+                );
+              }
+            } catch (err) {
+              const msg =
+                err instanceof Error
+                  ? err.message
+                  : 'Remote device logout is not supported on this server yet.';
+              Alert.alert('Unable to Log Out Device', msg);
+            } finally {
+              setRevokingFingerprint(null);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const handleToggleHistory = async (nextValue: boolean) => {
@@ -309,12 +437,16 @@ export default function ProfileScreen() {
       }
     };
 
-    Alert.alert('App Theme', `Current theme: ${themeName}. Choose appearance:`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Lavender (Default)', onPress: () => void applyTheme('Lavender') },
-      { text: 'Light', onPress: () => void applyTheme('Light') },
-      { text: 'Dark', onPress: () => void applyTheme('Dark') },
-    ]);
+    Alert.alert(
+      t('appThemeTitle'),
+      `${t('appThemeCurrentPrefix')} ${themeName}. ${t('appThemeChooseSuffix')}`,
+      [
+        { text: t('cancel'), style: 'cancel' },
+        { text: t('themeLavenderDefault'), onPress: () => void applyTheme('Lavender') },
+        { text: t('themeLight'), onPress: () => void applyTheme('Light') },
+        { text: t('themeDark'), onPress: () => void applyTheme('Dark') },
+      ]
+    );
   };
 
   const handlePrivacySecurity = () => {
@@ -330,10 +462,10 @@ export default function ProfileScreen() {
       router.push('/login');
       return;
     }
-    Alert.alert('Log Out', 'Sign out from this device?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('signOutConfirmTitle'), t('signOutConfirmMsg'), [
+      { text: t('cancel'), style: 'cancel' },
       {
-        text: 'Log Out',
+        text: t('logOut'),
         style: 'destructive',
         onPress: () => {
           logout();
@@ -345,9 +477,9 @@ export default function ProfileScreen() {
 
   const handleDeleteAccount = () => {
     if (!isAuthenticated) {
-      Alert.alert('Login Required', 'Please sign in first to manage your account.', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Sign In', onPress: () => router.push('/login') },
+      Alert.alert(t('loginRequiredTitle'), t('loginRequiredManageAccount'), [
+        { text: t('cancel'), style: 'cancel' },
+        { text: t('signIn'), onPress: () => router.push('/login') },
       ]);
       return;
     }
@@ -401,7 +533,9 @@ export default function ProfileScreen() {
             >
               <Ionicons name="arrow-back" size={20} color={colors.textDark} />
             </TouchableOpacity>
-            <Text style={[styles.screenTitle, { color: colors.textDark }]}>Profile</Text>
+            <Text style={[styles.screenTitle, { color: colors.textDark }]}>
+              {t('profileSettings')}
+            </Text>
             <View style={styles.headerSpacer} />
           </View>
 
@@ -486,7 +620,7 @@ export default function ProfileScreen() {
                 ]}
               >
                 <Ionicons name="trash-outline" size={15} color="#DC2626" />
-                <Text style={styles.removeBtnText}>REMOVE</Text>
+                <Text style={styles.removeBtnText}>{t('removeBtnUpper')}</Text>
               </TouchableOpacity>
             </View>
           </LinearGradient>
@@ -504,10 +638,7 @@ export default function ProfileScreen() {
               </View>
               <View style={styles.flex}>
                 <Text style={[styles.displayNameTitle, { color: colors.textDark }]}>
-                  DISPLAY NAME
-                </Text>
-                <Text style={[styles.displayNameSub, { color: colors.textMuted }]}>
-                  Update how you appear in chats.
+                  {t('displayNameHeaderUpper')}
                 </Text>
               </View>
             </View>
@@ -526,7 +657,7 @@ export default function ProfileScreen() {
                 <TextInput
                   value={displayNameInput}
                   onChangeText={setDisplayNameInput}
-                  placeholder="Your display name"
+                  placeholder={t('displayNamePlaceholder')}
                   placeholderTextColor={colors.textSubtle}
                   style={[styles.displayNameInput, { color: colors.textDark }]}
                 />
@@ -549,7 +680,7 @@ export default function ProfileScreen() {
                   ) : (
                     <>
                       <Ionicons name="checkmark" size={15} color="#FFFFFF" />
-                      <Text style={styles.saveBtnText}>Save</Text>
+                      <Text style={styles.saveBtnText}>{t('save')}</Text>
                     </>
                   )}
                 </LinearGradient>
@@ -562,19 +693,16 @@ export default function ProfileScreen() {
             <View style={styles.sectionHeaderRow}>
               <Ionicons name="shield-outline" size={18} color={colors.primaryText} />
               <Text style={[styles.sectionHeading, { color: colors.textDark }]}>
-                Account Security
+                {t('accountSecurity')}
               </Text>
             </View>
-            <Text style={[styles.sectionSub, { color: colors.textMuted }]}>
-              Manage your password and active sessions.
-            </Text>
           </View>
 
           <View style={styles.securityStack}>
             <TouchableOpacity
               onPress={() => {
                 if (!isAuthenticated) {
-                  Alert.alert('Login Required', 'Please sign in to change your password.');
+                  Alert.alert(t('loginRequiredTitle'), t('loginRequiredChangePw'));
                   return;
                 }
                 setChangePwVisible(true);
@@ -591,10 +719,10 @@ export default function ProfileScreen() {
                 </View>
                 <View style={styles.flex}>
                   <Text style={[styles.securityTitle, { color: colors.textDark }]}>
-                    Change Password
+                    {t('changePassword')}
                   </Text>
                   <Text style={[styles.securityDesc, { color: colors.textMuted }]}>
-                    Update your account login password
+                    {t('changePasswordDesc')}
                   </Text>
                 </View>
               </View>
@@ -620,10 +748,10 @@ export default function ProfileScreen() {
                 </View>
                 <View style={styles.flex}>
                   <Text style={[styles.securityTitle, { color: colors.textDark }]}>
-                    Reset Password
+                    {t('resetPassword')}
                   </Text>
                   <Text style={[styles.securityDesc, { color: colors.textMuted }]}>
-                    Send 6-digit recovery OTP to email
+                    {t('resetPasswordDesc')}
                   </Text>
                 </View>
               </View>
@@ -644,17 +772,23 @@ export default function ProfileScreen() {
                 </View>
                 <View style={styles.flex}>
                   <Text style={[styles.securityTitle, { color: colors.textDark }]}>
-                    Active Sessions
+                    {t('activeSessions')}
                   </Text>
                   <Text style={[styles.securityDesc, { color: colors.textMuted }]}>
-                    Manage connected devices &amp; access
+                    {isAuthenticated && activeSessions.length > 0
+                      ? `${activeSessions.length} ${
+                          activeSessions.length === 1
+                            ? t('devicesSignedInSingle')
+                            : t('devicesSignedInPlural')
+                        }`
+                      : t('activeSessionsDesc')}
                   </Text>
                 </View>
               </View>
               <View style={styles.activePillRow}>
                 <View style={styles.activePill}>
                   <View style={styles.activeDot} />
-                  <Text style={styles.activePillText}>ACTIVE</Text>
+                  <Text style={styles.activePillText}>{t('activeBadge')}</Text>
                 </View>
                 <Ionicons
                   name="chevron-forward"
@@ -662,6 +796,74 @@ export default function ProfileScreen() {
                   color={colors.textSubtle}
                 />
               </View>
+            </TouchableOpacity>
+          </View>
+
+          {/* Country / Region & Language Section */}
+          <View style={styles.sectionHeaderBlock}>
+            <View style={styles.sectionHeaderRow}>
+              <Ionicons name="globe-outline" size={18} color={colors.primaryText} />
+              <Text style={[styles.sectionHeading, { color: colors.textDark }]}>
+                {t('regionLanguageSection')}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.securityStack}>
+            <TouchableOpacity
+              onPress={() => {
+                setCountrySearch('');
+                setCountryModalVisible(true);
+              }}
+              activeOpacity={0.8}
+              style={[
+                styles.securityCard,
+                { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+              ]}
+            >
+              <View style={styles.securityLeft}>
+                <View style={[styles.securityIconBox, { backgroundColor: colors.pillBg }]}>
+                  <Text style={styles.countryFlagIcon}>{country.flag}</Text>
+                </View>
+                <View style={styles.flex}>
+                  <Text style={[styles.securityTitle, { color: colors.textDark }]}>
+                    {t('countryRegion')}
+                  </Text>
+                  <Text style={[styles.securityDesc, { color: colors.textMuted }]}>
+                    {country.name} •{' '}
+                    {regionalLanguages.map((l) => l.name).slice(0, 3).join(', ')}
+                    {regionalLanguages.length > 3 ? '…' : ''}
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => {
+                setShowAllLangsInPicker(false);
+                setLanguageModalVisible(true);
+              }}
+              activeOpacity={0.8}
+              style={[
+                styles.securityCard,
+                { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+              ]}
+            >
+              <View style={styles.securityLeft}>
+                <View style={[styles.securityIconBox, { backgroundColor: colors.pillBg }]}>
+                  <Ionicons name="language-outline" size={18} color={colors.primaryText} />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={[styles.securityTitle, { color: colors.textDark }]}>
+                    {t('appLanguage')}
+                  </Text>
+                  <Text style={[styles.securityDesc, { color: colors.textMuted }]}>
+                    {language.nativeLabel}
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
             </TouchableOpacity>
           </View>
 
@@ -675,10 +877,7 @@ export default function ProfileScreen() {
             <View style={styles.historyRow}>
               <View style={styles.flex}>
                 <Text style={[styles.securityTitle, { color: colors.textDark }]}>
-                  Chat Conversation History
-                </Text>
-                <Text style={[styles.securityDesc, { color: colors.textMuted }]}>
-                  Save conversations to your history.
+                  {t('chatHistoryPref')}
                 </Text>
               </View>
               <Switch
@@ -698,7 +897,9 @@ export default function ProfileScreen() {
             >
               <View style={styles.prefLeft}>
                 <Ionicons name="color-palette-outline" size={17} color={colors.primaryText} />
-                <Text style={[styles.prefLabel, { color: colors.textDark }]}>Theme</Text>
+                <Text style={[styles.prefLabel, { color: colors.textDark }]}>
+                  {t('appTheme')}
+                </Text>
               </View>
               <View style={styles.prefRight}>
                 <Text style={[styles.prefValue, { color: colors.primaryText }]}>
@@ -716,7 +917,7 @@ export default function ProfileScreen() {
               <View style={styles.prefLeft}>
                 <Ionicons name="shield-checkmark-outline" size={17} color={colors.primaryText} />
                 <Text style={[styles.prefLabel, { color: colors.textDark }]}>
-                  Privacy &amp; Security
+                  {t('privacySecurity')}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={colors.textSubtle} />
@@ -730,7 +931,7 @@ export default function ProfileScreen() {
               <View style={styles.prefLeft}>
                 <Ionicons name="information-circle-outline" size={17} color={colors.primaryText} />
                 <Text style={[styles.prefLabel, { color: colors.textDark }]}>
-                  About AI MALL™
+                  {t('aboutApp')}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={colors.textSubtle} />
@@ -752,7 +953,7 @@ export default function ProfileScreen() {
             >
               <Ionicons name="log-out-outline" size={16} color="#DC2626" />
               <Text style={styles.bottomDangerText}>
-                {isAuthenticated ? 'Log Out' : 'Sign In'}
+                {isAuthenticated ? t('logOut') : t('signIn')}
               </Text>
             </TouchableOpacity>
 
@@ -768,7 +969,7 @@ export default function ProfileScreen() {
               ]}
             >
               <Ionicons name="trash-outline" size={16} color="#DC2626" />
-              <Text style={styles.bottomDangerText}>Delete Account</Text>
+              <Text style={styles.bottomDangerText}>{t('deleteAccount')}</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -793,13 +994,13 @@ export default function ProfileScreen() {
             >
               <View style={styles.sessionsModalHeader}>
                 <View style={styles.aboutHeaderLeft}>
-                  <AiMallLogo size={34} />
+                  <AisaLogo size={36} />
                   <View>
                     <Text style={[styles.modalTitleNoMargin, { color: colors.textDark }]}>
-                      About AI MALL™
+                      {t('aboutTitle')}
                     </Text>
                     <Text style={[styles.aboutVersionText, { color: colors.primaryText }]}>
-                      Version {Constants.expoConfig?.version || '1.0.0'} • UWO™ Ecosystem
+                      {t('aboutVersionPrefix')} {Constants.expoConfig?.version || '1.0.0'} • {t('aboutEcosystemSuffix')}
                     </Text>
                   </View>
                 </View>
@@ -817,27 +1018,27 @@ export default function ProfileScreen() {
                 showsVerticalScrollIndicator={false}
               >
                 <Text style={[styles.legalSectionTitle, { color: colors.primaryText }]}>
-                  Unified AI Workspace
+                  {t('aboutUnifiedTitle')}
                 </Text>
                 <Text style={[styles.legalBodyText, { color: colors.textMuted }]}>
-                  AI MALL™ is powered by Unified Web Options &amp; Services (UWO™) — bringing conversational AI and a curated marketplace of specialized neural agents together in one place.
+                  {t('aboutUnifiedBody')}
                 </Text>
 
                 <Text style={[styles.legalSectionTitle, { color: colors.primaryText }]}>
-                  Key Capabilities
+                  {t('aboutCapabilitiesTitle')}
                 </Text>
                 <Text style={[styles.legalBodyText, { color: colors.textMuted }]}>
-                  • AISA™ Assistant: Fast, intelligent chat with voice input, multimodal tools, and persistent chat history.
-                  {'\n'}• Specialized Agent Marketplace: Discover and deploy dedicated AI agents across Business OS, Sales &amp; Marketing, HR &amp; Finance, Design, Legal, and Medical &amp; Health.
-                  {'\n'}• UWO Ecosystem Routing: Seamless access across AI Mall™, AI Ads, UWO Connect, AIEducation™, and AI Legal™.
-                  {'\n'}• Security &amp; Personalization: Encrypted token storage, active device visibility, and customizable Lavender, Light, and Dark themes.
+                  {t('aboutCap1')}
+                  {'\n'}{t('aboutCap2')}
+                  {'\n'}{t('aboutCap3')}
+                  {'\n'}{t('aboutCap4')}
                 </Text>
 
                 <Text style={[styles.legalSectionTitle, { color: colors.primaryText }]}>
-                  Official Platforms
+                  {t('aboutPlatformsTitle')}
                 </Text>
                 <Text style={[styles.legalBodyText, { color: colors.textMuted }]}>
-                  AI Mall Website:{' '}
+                  {t('aboutAiMallWebsite')}{' '}
                   <Text
                     onPress={() => void Linking.openURL('https://aimall24.com')}
                     style={{
@@ -848,7 +1049,7 @@ export default function ProfileScreen() {
                   >
                     https://aimall24.com
                   </Text>
-                  {'\n'}UWO Website:{' '}
+                  {'\n'}{t('aboutUwoWebsite')}{' '}
                   <Text
                     onPress={() => void Linking.openURL('https://uwo24.com')}
                     style={{
@@ -859,7 +1060,7 @@ export default function ProfileScreen() {
                   >
                     https://uwo24.com
                   </Text>
-                  {'\n'}© {new Date().getFullYear()} UWO™ Ecosystem. All rights reserved.
+                  {'\n'}© {new Date().getFullYear()} {t('aboutRightsReserved')}
                 </Text>
               </ScrollView>
 
@@ -875,7 +1076,7 @@ export default function ProfileScreen() {
                   ]}
                 >
                   <Text style={[styles.modalCancelText, { color: colors.textMuted }]}>
-                    Close
+                    {t('close')}
                   </Text>
                 </TouchableOpacity>
 
@@ -893,7 +1094,7 @@ export default function ProfileScreen() {
                     end={{ x: 1, y: 0 }}
                     style={styles.modalSaveBtn}
                   >
-                    <Text style={styles.modalSaveText}>Visit Website</Text>
+                    <Text style={styles.modalSaveText}>{t('visitWebsite')}</Text>
                   </LinearGradient>
                 </TouchableOpacity>
               </View>
@@ -928,67 +1129,381 @@ export default function ProfileScreen() {
             >
               <View style={styles.sessionsModalHeader}>
                 <Text style={[styles.modalTitleNoMargin, { color: colors.textDark }]}>
-                  Active Login Devices ({isAuthenticated ? 1 : 0})
+                  {t('activeLoginDevices')} ({isAuthenticated ? activeSessions.length : 0})
+                </Text>
+                <View style={styles.sessionsHeaderActions}>
+                  {isAuthenticated ? (
+                    <TouchableOpacity
+                      onPress={() => void loadActiveSessions()}
+                      disabled={loadingSessions}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      style={styles.sessionsRefreshBtn}
+                    >
+                      {loadingSessions ? (
+                        <ActivityIndicator size="small" color={colors.primaryText} />
+                      ) : (
+                        <Ionicons name="refresh" size={18} color={colors.primaryText} />
+                      )}
+                    </TouchableOpacity>
+                  ) : null}
+                  <TouchableOpacity
+                    onPress={() => setShowActiveSessions(false)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Ionicons name="close" size={20} color={colors.textMuted} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {!isAuthenticated ? (
+                <Text style={[styles.sessionsExpandedEmpty, { color: colors.textMuted }]}>
+                  {t('guestModeSessions')}
+                </Text>
+              ) : loadingSessions && activeSessions.length === 0 ? (
+                <View style={styles.sessionsLoadingBox}>
+                  <ActivityIndicator size="small" color={colors.primaryText} />
+                  <Text style={[styles.sessionsExpandedEmpty, { color: colors.textMuted }]}>
+                    {t('loadingDevices')}
+                  </Text>
+                </View>
+              ) : (
+                <ScrollView
+                  style={styles.sessionsListScroll}
+                  contentContainerStyle={styles.sessionsListContent}
+                  showsVerticalScrollIndicator={false}
+                >
+                  {sessionsError ? (
+                    <Text style={[styles.sessionsExpandedEmpty, { color: '#D97706' }]}>
+                      {sessionsError}
+                    </Text>
+                  ) : null}
+                  {activeSessions.map((device) => {
+                    const isRevoking = revokingFingerprint === device.fingerprint;
+                    const lastSeenLabel = formatDeviceLastSeen(
+                      device.lastSeen,
+                      device.isCurrent
+                    );
+                    const ipPart =
+                      device.ip && device.ip !== 'Unavailable'
+                        ? ` • ${device.ip}`
+                        : '';
+                    return (
+                      <View
+                        key={device.fingerprint}
+                        style={[
+                          styles.deviceRowCard,
+                          {
+                            backgroundColor: colors.surfaceBg,
+                            borderColor: device.isCurrent
+                              ? colors.suggestionBorder
+                              : colors.borderLight,
+                          },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.deviceIconCircle,
+                            { backgroundColor: colors.pillBg },
+                          ]}
+                        >
+                          <Ionicons
+                            name={getDeviceIconName(device)}
+                            size={18}
+                            color={colors.primaryText}
+                          />
+                        </View>
+                        <View style={styles.flex}>
+                          <View style={styles.deviceTitleRow}>
+                            <Text
+                              style={[styles.deviceName, { color: colors.textDark }]}
+                              numberOfLines={1}
+                            >
+                              {device.label || 'Unknown Device'}
+                            </Text>
+                            {device.isCurrent ? (
+                              <View
+                                style={[
+                                  styles.currentDeviceBadge,
+                                  { backgroundColor: colors.pillBg },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.currentDeviceBadgeText,
+                                    { color: colors.primaryText },
+                                  ]}
+                                >
+                                  {t('thisDevice')}
+                                </Text>
+                              </View>
+                            ) : null}
+                          </View>
+                          <Text
+                            style={[
+                              styles.deviceMeta,
+                              !device.isCurrent && { color: colors.textMuted },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {lastSeenLabel}
+                            {ipPart}
+                          </Text>
+                        </View>
+                        <TouchableOpacity
+                          onPress={() => handleRevokeDevice(device)}
+                          disabled={isRevoking}
+                          style={styles.deviceLogoutBtn}
+                          activeOpacity={0.8}
+                        >
+                          {isRevoking ? (
+                            <ActivityIndicator size="small" color="#DC2626" />
+                          ) : (
+                            <>
+                              <Ionicons
+                                name="log-out-outline"
+                                size={13}
+                                color="#DC2626"
+                              />
+                              <Text style={styles.deviceLogoutText}>{t('logOut')}</Text>
+                            </>
+                          )}
+                        </TouchableOpacity>
+                      </View>
+                    );
+                  })}
+                </ScrollView>
+              )}
+            </LinearGradient>
+          </View>
+        </Modal>
+
+        {/* Country / Region Picker Modal */}
+        <Modal
+          visible={countryModalVisible}
+          transparent
+          animationType="fade"
+          statusBarTranslucent
+          onRequestClose={() => setCountryModalVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => setCountryModalVisible(false)}
+            />
+            <LinearGradient
+              colors={colors.modalGradient}
+              locations={[0, 0.5, 1]}
+              style={[styles.modalCard, { borderColor: colors.suggestionBorder }]}
+            >
+              <View style={styles.sessionsModalHeader}>
+                <Text style={[styles.modalTitleNoMargin, { color: colors.textDark }]}>
+                  {t('selectCountryRegion')}
                 </Text>
                 <TouchableOpacity
-                  onPress={() => setShowActiveSessions(false)}
+                  onPress={() => setCountryModalVisible(false)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
                   <Ionicons name="close" size={20} color={colors.textMuted} />
                 </TouchableOpacity>
               </View>
 
-              {!isAuthenticated ? (
-                <Text style={[styles.sessionsExpandedEmpty, { color: colors.textMuted }]}>
-                  No active device sessions (Guest mode).
+              <View
+                style={[
+                  styles.modalInputRow,
+                  {
+                    backgroundColor: colors.surfaceBg,
+                    borderColor: colors.borderLight,
+                  },
+                ]}
+              >
+                <Ionicons name="search-outline" size={16} color={colors.textSubtle} />
+                <TextInput
+                  value={countrySearch}
+                  onChangeText={setCountrySearch}
+                  placeholder={t('searchCountryPlaceholder')}
+                  placeholderTextColor={colors.textSubtle}
+                  style={[styles.modalInputField, { color: colors.textDark, marginLeft: 8 }]}
+                />
+              </View>
+
+              <ScrollView
+                style={styles.sessionsListScroll}
+                contentContainerStyle={styles.sessionsListContent}
+                showsVerticalScrollIndicator={false}
+              >
+                {COUNTRY_REGIONS.filter((c) => {
+                  const q = countrySearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    c.name.toLowerCase().includes(q) ||
+                    c.code.toLowerCase().includes(q)
+                  );
+                }).map((item) => {
+                  const isSelected = item.code === country.code;
+                  const langsPreview = item.languages
+                    .map((code) => LANGUAGE_OPTIONS[code]?.name)
+                    .filter(Boolean)
+                    .slice(0, 3)
+                    .join(', ');
+                  return (
+                    <TouchableOpacity
+                      key={item.code}
+                      onPress={() => {
+                        void setCountryByCode(item.code);
+                        setCountryModalVisible(false);
+                      }}
+                      activeOpacity={0.8}
+                      style={[
+                        styles.deviceRowCard,
+                        {
+                          backgroundColor: colors.surfaceBg,
+                          borderColor: isSelected
+                            ? colors.primary
+                            : colors.borderLight,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.deviceIconCircle,
+                          { backgroundColor: colors.pillBg },
+                        ]}
+                      >
+                        <Text style={styles.countryFlagIcon}>{item.flag}</Text>
+                      </View>
+                      <View style={styles.flex}>
+                        <Text style={[styles.deviceName, { color: colors.textDark }]}>
+                          {item.name}
+                        </Text>
+                        <Text style={[styles.deviceMeta, { color: colors.textMuted }]}>
+                          {langsPreview}
+                          {item.languages.length > 3 ? '…' : ''}
+                        </Text>
+                      </View>
+                      {isSelected ? (
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={20}
+                          color={colors.primary}
+                        />
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </LinearGradient>
+          </View>
+        </Modal>
+
+        {/* App Language Picker Modal */}
+        <Modal
+          visible={languageModalVisible}
+          transparent
+          animationType="fade"
+          statusBarTranslucent
+          onRequestClose={() => setLanguageModalVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => setLanguageModalVisible(false)}
+            />
+            <LinearGradient
+              colors={colors.modalGradient}
+              locations={[0, 0.5, 1]}
+              style={[styles.modalCard, { borderColor: colors.suggestionBorder }]}
+            >
+              <View style={styles.sessionsModalHeader}>
+                <Text style={[styles.modalTitleNoMargin, { color: colors.textDark }]}>
+                  {t('selectAppLanguage')}
                 </Text>
-              ) : (
-                <View
-                  style={[
-                    styles.deviceRowCard,
-                    {
-                      backgroundColor: colors.surfaceBg,
-                      borderColor: colors.borderLight,
-                    },
-                  ]}
+                <TouchableOpacity
+                  onPress={() => setLanguageModalVisible(false)}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <View style={[styles.deviceIconCircle, { backgroundColor: colors.pillBg }]}>
-                    <Ionicons
-                      name={
-                        Platform.OS === 'web'
-                          ? 'laptop-outline'
-                          : 'phone-portrait-outline'
-                      }
-                      size={18}
-                      color={colors.primaryText}
-                    />
-                  </View>
-                  <View style={styles.flex}>
-                    <Text style={[styles.deviceName, { color: colors.textDark }]}>
-                      {getCurrentDeviceLabel()}
-                    </Text>
-                    <Text style={styles.deviceMeta}>
-                      {Platform.OS === 'android'
-                        ? 'Android'
-                        : Platform.OS === 'ios'
-                          ? 'iOS'
-                          : 'Web'}{' '}
-                      • This Device • Active Now
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => {
-                      setShowActiveSessions(false);
-                      handleLogOut();
-                    }}
-                    style={styles.deviceLogoutBtn}
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons name="log-out-outline" size={13} color="#DC2626" />
-                    <Text style={styles.deviceLogoutText}>Log Out</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
+                  <Ionicons name="close" size={20} color={colors.textMuted} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.langFilterRow}>
+                <Text style={[styles.sessionsExpandedHeader, { color: colors.primaryText }]}>
+                  {showAllLangsInPicker
+                    ? t('showAllLanguages')
+                    : `${country.flag} ${country.name} • ${t('regionalLanguages')}`}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setShowAllLangsInPicker((prev) => !prev)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.langToggleLink, { color: colors.primary }]}>
+                    {showAllLangsInPicker
+                      ? country.name
+                      : t('showAllLanguages')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView
+                style={styles.sessionsListScroll}
+                contentContainerStyle={styles.sessionsListContent}
+                showsVerticalScrollIndicator={false}
+              >
+                {(showAllLangsInPicker ? allLanguages : regionalLanguages).map(
+                  (lang) => {
+                    const isSelected = lang.code === language.code;
+                    return (
+                      <TouchableOpacity
+                        key={lang.code}
+                        onPress={() => {
+                          void setLanguageByCode(lang.code);
+                          setLanguageModalVisible(false);
+                        }}
+                        activeOpacity={0.8}
+                        style={[
+                          styles.deviceRowCard,
+                          {
+                            backgroundColor: colors.surfaceBg,
+                            borderColor: isSelected
+                              ? colors.primary
+                              : colors.borderLight,
+                          },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.deviceIconCircle,
+                            { backgroundColor: colors.pillBg },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.langCodeBadge,
+                              { color: colors.primaryText },
+                            ]}
+                          >
+                            {lang.code.toUpperCase()}
+                          </Text>
+                        </View>
+                        <View style={styles.flex}>
+                          <Text style={[styles.deviceName, { color: colors.textDark }]}>
+                            {lang.nativeLabel}
+                          </Text>
+                          <Text style={[styles.deviceMeta, { color: colors.textMuted }]}>
+                            {lang.name} • {lang.sttLocale}
+                          </Text>
+                        </View>
+                        {isSelected ? (
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={20}
+                            color={colors.primary}
+                          />
+                        ) : null}
+                      </TouchableOpacity>
+                    );
+                  }
+                )}
+              </ScrollView>
             </LinearGradient>
           </View>
         </Modal>
@@ -1015,11 +1530,11 @@ export default function ProfileScreen() {
               style={[styles.modalCard, { borderColor: colors.suggestionBorder }]}
             >
               <Text style={[styles.modalTitle, { color: colors.textDark }]}>
-                Change Password
+                {t('changePassword')}
               </Text>
 
               <Text style={[styles.modalLabel, { color: colors.textMuted }]}>
-                Current Password
+                {t('currentPasswordLabel')}
               </Text>
               <View
                 style={[
@@ -1034,7 +1549,7 @@ export default function ProfileScreen() {
                   value={currentPassword}
                   onChangeText={setCurrentPassword}
                   secureTextEntry={!showCurrentPw}
-                  placeholder="Enter current password"
+                  placeholder={t('currentPasswordPlaceholder')}
                   placeholderTextColor={colors.textSubtle}
                   style={[styles.modalInputField, { color: colors.textDark }]}
                 />
@@ -1053,7 +1568,7 @@ export default function ProfileScreen() {
               </View>
 
               <Text style={[styles.modalLabel, { color: colors.textMuted }]}>
-                New Password
+                {t('newPasswordModalLabel')}
               </Text>
               <View
                 style={[
@@ -1068,7 +1583,7 @@ export default function ProfileScreen() {
                   value={newPassword}
                   onChangeText={setNewPassword}
                   secureTextEntry={!showNewPw}
-                  placeholder="At least 6 characters"
+                  placeholder={t('min6CharsPlaceholder')}
                   placeholderTextColor={colors.textSubtle}
                   style={[styles.modalInputField, { color: colors.textDark }]}
                 />
@@ -1087,7 +1602,7 @@ export default function ProfileScreen() {
               </View>
 
               <Text style={[styles.modalLabel, { color: colors.textMuted }]}>
-                Confirm Password
+                {t('confirmPasswordModalLabel')}
               </Text>
               <View
                 style={[
@@ -1102,7 +1617,7 @@ export default function ProfileScreen() {
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
                   secureTextEntry={!showConfirmPw}
-                  placeholder="Confirm new password"
+                  placeholder={t('confirmPasswordPlaceholder')}
                   placeholderTextColor={colors.textSubtle}
                   style={[styles.modalInputField, { color: colors.textDark }]}
                 />
@@ -1132,7 +1647,7 @@ export default function ProfileScreen() {
                   ]}
                 >
                   <Text style={[styles.modalCancelText, { color: colors.textMuted }]}>
-                    Cancel
+                    {t('cancel')}
                   </Text>
                 </TouchableOpacity>
 
@@ -1150,7 +1665,7 @@ export default function ProfileScreen() {
                     {savingPassword ? (
                       <ActivityIndicator size="small" color="#FFFFFF" />
                     ) : (
-                      <Text style={styles.modalSaveText}>Update</Text>
+                      <Text style={styles.modalSaveText}>{t('updateBtn')}</Text>
                     )}
                   </LinearGradient>
                 </TouchableOpacity>
@@ -1189,19 +1704,19 @@ export default function ProfileScreen() {
                   <Ionicons name="warning-outline" size={24} color="#DC2626" />
                 </View>
                 <Text style={[styles.modalTitleNoMargin, { color: colors.textDark }]}>
-                  Delete Account
+                  {t('deleteAccount')}
                 </Text>
                 <Text style={[styles.deleteDescText, { color: colors.textMuted }]}>
-                  Are you sure you want to permanently delete your account and all saved chat history? This cannot be undone.
+                  {t('deleteAccountConfirmDesc')}
                 </Text>
               </View>
 
               <Text style={[styles.deleteConfirmLabel, { color: colors.textMuted }]}>
-                Type{' '}
+                {t('typeWordPrefix')}{' '}
                 <Text style={{ color: colors.textDark, fontWeight: '800' }}>
-                  Delete
+                  {t('deleteKeyword')}
                 </Text>{' '}
-                to confirm:
+                {t('toConfirmSuffix')}
               </Text>
               <View
                 style={[
@@ -1229,7 +1744,7 @@ export default function ProfileScreen() {
 
               {deleteConfirmEmail.length > 0 && !isDeleteConfirmed ? (
                 <Text style={styles.deleteHintText}>
-                  Please type Delete to continue.
+                  {t('typeDeleteHint')}
                 </Text>
               ) : null}
 
@@ -1246,7 +1761,7 @@ export default function ProfileScreen() {
                   ]}
                 >
                   <Text style={[styles.modalCancelText, { color: colors.textMuted }]}>
-                    Cancel
+                    {t('cancel')}
                   </Text>
                 </TouchableOpacity>
 
@@ -1268,7 +1783,7 @@ export default function ProfileScreen() {
                     {deletingAccount ? (
                       <ActivityIndicator size="small" color="#FFFFFF" />
                     ) : (
-                      <Text style={styles.modalSaveText}>Delete Forever</Text>
+                      <Text style={styles.modalSaveText}>{t('deleteForeverBtn')}</Text>
                     )}
                   </LinearGradient>
                 </TouchableOpacity>
@@ -1459,11 +1974,6 @@ const styles = StyleSheet.create({
     color: COLORS.textDark,
     letterSpacing: 0.5,
   },
-  displayNameSub: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-    marginTop: 1,
-  },
   displayNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1517,11 +2027,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     color: COLORS.textDark,
-  },
-  sectionSub: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-    marginTop: 2,
   },
   securityStack: {
     gap: 10,
@@ -1727,6 +2232,62 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 14,
+  },
+  sessionsHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  sessionsRefreshBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sessionsLoadingBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 14,
+  },
+  sessionsListScroll: {
+    maxHeight: 360,
+  },
+  sessionsListContent: {
+    gap: 10,
+  },
+  deviceTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  currentDeviceBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  currentDeviceBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  countryFlagIcon: {
+    fontSize: 19,
+  },
+  langFilterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  langToggleLink: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  langCodeBadge: {
+    fontSize: 11.5,
+    fontWeight: '800',
   },
   modalTitleNoMargin: {
     fontSize: 17,
