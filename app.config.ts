@@ -46,17 +46,17 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const baseExpo = baseConfig.expo as ExpoConfig;
 
   const parsedBuildNumber = Number.parseInt(
-    process.env.BUILD_NUMBER || '1',
+    process.env.BUILD_NUMBER || String(baseExpo.android?.versionCode ?? 147),
     10
   );
   const buildNumber =
     Number.isFinite(parsedBuildNumber) && parsedBuildNumber > 0
       ? parsedBuildNumber
-      : 1;
+      : 147;
 
   const apiBaseUrl = process.env.API_BASE_URL || envCfg.defaultApiUrl;
   const baseBundleId = baseExpo.ios?.bundleIdentifier || 'com.aimall.app';
-  const basePackage = baseExpo.android?.package || 'com.aimall.app';
+  const basePackage = baseExpo.android?.package || 'com.uwo.aisa';
   const androidClientId = (
     process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || ''
   ).trim();
@@ -131,6 +131,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     plugins: [
       ...(baseExpo.plugins || []),
+      [
+        'expo-splash-screen',
+        {
+          image: './assets/splash-icon.png',
+          imageWidth: 220,
+          resizeMode: 'contain',
+          backgroundColor: '#EEF2FF',
+        },
+      ],
       'expo-web-browser',
       'expo-secure-store',
       'expo-audio',

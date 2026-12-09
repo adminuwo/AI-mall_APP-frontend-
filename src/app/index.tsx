@@ -1449,15 +1449,25 @@ export default function ChatScreen() {
                   accessibilityLabel="AISA logo"
                 />
 
-                <Text
-                  style={[
-                    styles.welcomeTitle,
-                    { color: colors.textDark },
-                    isCompact && styles.welcomeTitleCompact,
-                  ]}
-                >
-                  AISA Assistant
-                </Text>
+                <View style={styles.welcomeBrandRow}>
+                  <Text
+                    style={[
+                      styles.welcomeTitle,
+                      { color: colors.textDark },
+                      isCompact && styles.welcomeTitleCompact,
+                    ]}
+                  >
+                    AISA
+                  </Text>
+                  <Text
+                    style={[
+                      styles.welcomeTm,
+                      { color: colors.textDark },
+                    ]}
+                  >
+                    TM
+                  </Text>
+                </View>
 
                 <Text style={[styles.welcomeDesc, { color: colors.textMuted }]}>
                   Your smart assistant for ideas, answers, and everyday tasks.
@@ -2221,10 +2231,15 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
   },
-  welcomeTitle: {
+  welcomeBrandRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     marginTop: 14,
-    fontSize: 19,
-    fontWeight: '700',
+  },
+  welcomeTitle: {
+    fontSize: 22,
+    lineHeight: 26,
+    fontWeight: '800',
     color: COLORS.textDark,
     letterSpacing: 1.2,
     fontFamily: Platform.select({
@@ -2234,7 +2249,15 @@ const styles = StyleSheet.create({
     }),
   },
   welcomeTitleCompact: {
-    fontSize: 17,
+    fontSize: 19,
+    lineHeight: 23,
+  },
+  welcomeTm: {
+    fontSize: 9.5,
+    lineHeight: 11,
+    fontWeight: '800',
+    marginTop: 1,
+    marginLeft: 2,
   },
   welcomeDesc: {
     marginTop: 14,

@@ -53,20 +53,20 @@ function withAndroidBuildVariants(config) {
         development {
             dimension "environment"
             versionNameSuffix "-dev"
-            resValue "string", "app_name", "AI MALL (Dev)"
+            resValue "string", "app_name", "AISA™ (Dev)"
             buildConfigField "String", "APP_ENV", "\\"development\\""
             buildConfigField "String", "API_BASE_URL", "\\"\${System.getenv('DEV_API_BASE_URL') ?: 'https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api'}\\""
         }
         preview {
             dimension "environment"
             versionNameSuffix "-preview"
-            resValue "string", "app_name", "AI MALL (Preview)"
+            resValue "string", "app_name", "AISA™ (Preview)"
             buildConfigField "String", "APP_ENV", "\\"preview\\""
             buildConfigField "String", "API_BASE_URL", "\\"\${System.getenv('PREVIEW_API_BASE_URL') ?: 'https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api'}\\""
         }
         production {
             dimension "environment"
-            resValue "string", "app_name", "AI MALL"
+            resValue "string", "app_name", "AISA™"
             buildConfigField "String", "APP_ENV", "\\"production\\""
             buildConfigField "String", "API_BASE_URL", "\\"\${System.getenv('PROD_API_BASE_URL') ?: 'https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api'}\\""
         }

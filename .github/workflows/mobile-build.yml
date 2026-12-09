@@ -46,7 +46,7 @@ jobs:
         id: meta
         run: |
           APP_VERSION=$(node -p "require('./app.json').expo.version")
-          BUILD_NUMBER="${{ github.run_number }}"
+          BUILD_NUMBER=$(node -p "require('./app.json').expo.android?.versionCode || 147")
 
           RAW_ENV="${{ github.event.inputs.environment }}"
           case "$RAW_ENV" in

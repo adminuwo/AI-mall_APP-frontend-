@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "AI MALL",
+    "name": "AISA™",
     "slug": "ai-mall",
     "scheme": "aimall",
-    "version": "1.0.0",
+    "version": "1.0.14",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -12,9 +12,10 @@
       "bundleIdentifier": "com.aimall.app"
     },
     "android": {
-      "package": "com.aimall.app",
+      "package": "com.uwo.aisa",
+      "versionCode": 147,
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#EEF2FF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

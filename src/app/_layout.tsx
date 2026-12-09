@@ -49,7 +49,7 @@ function RootNavigator() {
           name="index"
           options={{
             drawerLabel: 'Chat',
-            title: 'AI MALL Chat',
+            title: 'AISA™ Chat',
           }}
         />
         <Drawer.Screen
@@ -91,7 +91,7 @@ function RootNavigator() {
           name="login"
           options={{
             drawerLabel: 'Log In',
-            title: 'AI Mall Login',
+            title: 'AISA™ Login',
             swipeEnabled: false,
           }}
         />
