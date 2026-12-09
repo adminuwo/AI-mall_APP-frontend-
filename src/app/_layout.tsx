@@ -1,8 +1,9 @@
 import React, { useEffect } from 'react';
-import { LogBox, useWindowDimensions } from 'react-native';
+import { Linking, LogBox, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { router } from 'expo-router';
 import { Drawer } from 'expo-router/drawer';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { CustomDrawerContent } from '../components/CustomDrawerContent';
@@ -10,9 +11,10 @@ import { CookieConsentModal } from '../components/CookieConsentModal';
 import { DeviceFolderPermissionHost } from '../components/DeviceFolderPermissionModal';
 import { FloatingNotificationHost } from '../components/FloatingNotificationHost';
 import { ThemedAlertHost } from '../components/ThemedAlertModal';
-import { AuthProvider } from '../context/AuthContext';
+import { AuthProvider, useAuth } from '../context/AuthContext';
 import { LanguageProvider, useLanguage } from '../context/LanguageContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
+import { setStoredPendingShareId } from '../services/secureStorage';
 import { dismissKeyboardOnOutsideTap } from '../utils/keyboardDismiss';
 
 LogBox.ignoreAllLogs(true);
@@ -32,8 +34,34 @@ if (requireOptionalNativeModule('ExpoWebBrowser')) {
   WebBrowser.maybeCompleteAuthSession();
 }
 
+function parseSharedChatUrl(rawUrl: string | null | undefined): {
+  shareId: string;
+  targetRoute: 'signup' | 'login' | 'chat';
+} | null {
+  if (!rawUrl) return null;
+  const shareMatch =
+    rawUrl.match(/[?&]shareId=([^&#]+)/i) ||
+    rawUrl.match(/\/chat\/shared\/([^/?#]+)/i);
+  if (!shareMatch?.[1]) return null;
+  let shareId = shareMatch[1];
+  try {
+    shareId = decodeURIComponent(shareId).trim();
+  } catch {
+    shareId = shareId.trim();
+  }
+  if (!shareId) return null;
+  const lower = rawUrl.toLowerCase();
+  const targetRoute = lower.includes('signup')
+    ? 'signup'
+    : lower.includes('login')
+      ? 'login'
+      : 'chat';
+  return { shareId, targetRoute };
+}
+
 function RootNavigator() {
   const { width } = useWindowDimensions();
+  const { isAuthenticated, isBootstrapping } = useAuth();
   const { colors } = useTheme();
   const { t } = useLanguage();
   const drawerWidth = Math.min(width * 0.78, 320);
@@ -43,6 +71,33 @@ function RootNavigator() {
       void splashScreenModule.hideAsync().catch(() => {});
     }
   }, []);
+
+  useEffect(() => {
+    if (isBootstrapping) return;
+
+    const handleIncomingUrl = async (rawUrl: string | null | undefined) => {
+      const parsed = parseSharedChatUrl(rawUrl);
+      if (!parsed) return;
+      await setStoredPendingShareId(parsed.shareId);
+      if (!isAuthenticated && parsed.targetRoute === 'signup') {
+        router.replace({ pathname: '/signup', params: { shareId: parsed.shareId } });
+      } else if (!isAuthenticated && parsed.targetRoute === 'login') {
+        router.replace({ pathname: '/login', params: { shareId: parsed.shareId } });
+      } else {
+        router.replace({ pathname: '/', params: { shareId: parsed.shareId } });
+      }
+    };
+
+    void Linking.getInitialURL().then((url) => {
+      void handleIncomingUrl(url);
+    });
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      void handleIncomingUrl(url);
+    });
+    return () => {
+      sub.remove();
+    };
+  }, [isAuthenticated, isBootstrapping]);
 
   return (
     <>
@@ -102,6 +157,13 @@ function RootNavigator() {
           options={{
             drawerLabel: t('profileSettings'),
             title: t('profileSettings'),
+          }}
+        />
+        <Drawer.Screen
+          name="plans"
+          options={{
+            drawerLabel: t('plansScreenTitle'),
+            title: t('plansScreenTitle'),
           }}
         />
         <Drawer.Screen

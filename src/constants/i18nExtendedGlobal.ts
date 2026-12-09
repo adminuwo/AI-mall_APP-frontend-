@@ -114,6 +114,10 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
     chatSessionsTitle: 'جلسات المحادثة',
     renameSessionTitle: 'إعادة تسمية الجلسة',
     versionsTitle: 'الإصدارات',
+    settingsBtnLabel: 'الإعدادات',
+    planBtnLabel: 'الخطة',
+    profileWordLabel: 'الملف الشخصي',
+    plansScreenTitle: 'خطط AISA™',
   },
 
   es: {
@@ -228,6 +232,10 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
     chatSessionsTitle: 'Sesiones de chat',
     renameSessionTitle: 'Renombrar sesión',
     versionsTitle: 'Versiones',
+    settingsBtnLabel: 'Configuración',
+    planBtnLabel: 'Plan',
+    profileWordLabel: 'Perfil',
+    plansScreenTitle: 'Planes de AISA™',
   },
 
   fr: {
@@ -312,6 +320,10 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
     deleteChatTitle: 'Supprimer le chat',
     chatSessionsTitle: 'Sessions de chat',
     versionsTitle: 'Versions',
+    settingsBtnLabel: 'Paramètres',
+    planBtnLabel: 'Forfait',
+    profileWordLabel: 'Profil',
+    plansScreenTitle: 'Forfaits AISA™',
   },
 
   de: {
@@ -366,6 +378,10 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
     changeEmailQ: 'E-Mail ändern?',
     loginRequiredTitle: 'Anmeldung erforderlich',
     appThemeTitle: 'App-Design',
+    settingsBtnLabel: 'Einstellungen',
+    planBtnLabel: 'Tarif',
+    profileWordLabel: 'Profil',
+    plansScreenTitle: 'AISA™ Tarife',
   },
 
   ru: {
@@ -419,6 +435,10 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
     changeEmailQ: 'Изменить email?',
     loginRequiredTitle: 'Требуется вход',
     appThemeTitle: 'Тема приложения',
+    settingsBtnLabel: 'Настройки',
+    planBtnLabel: 'Тариф',
+    profileWordLabel: 'Профиль',
+    plansScreenTitle: 'Тарифы AISA™',
   },
 
   zh: {
@@ -472,6 +492,10 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
     changeEmailQ: '更换邮箱？',
     loginRequiredTitle: '需要登录',
     appThemeTitle: '应用主题',
+    settingsBtnLabel: '设置',
+    planBtnLabel: '方案',
+    profileWordLabel: '个人资料',
+    plansScreenTitle: 'AISA™ 方案',
   },
 
   ja: {
@@ -525,6 +549,10 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
     changeEmailQ: 'メールを変更しますか？',
     loginRequiredTitle: 'ログインが必要です',
     appThemeTitle: 'アプリテーマ',
+    settingsBtnLabel: '設定',
+    planBtnLabel: 'プラン',
+    profileWordLabel: 'プロフィール',
+    plansScreenTitle: 'AISA™ プラン',
   },
 
   pt: {
@@ -578,6 +606,10 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
     changeEmailQ: 'Alterar e-mail?',
     loginRequiredTitle: 'Login necessário',
     appThemeTitle: 'Tema do app',
+    settingsBtnLabel: 'Configurações',
+    planBtnLabel: 'Plano',
+    profileWordLabel: 'Perfil',
+    plansScreenTitle: 'Planos AISA™',
   },
 };
 

@@ -229,6 +229,39 @@ export interface ExtendedTranslationStrings {
   weakPasswordTitle: string;
   verificationErrorTitle: string;
   passwordsDoNotMatchMsg: string;
+
+  // Shared chat account gate
+  sharedChatGateTitle: string;
+  sharedChatGateMsg: string;
+  sharedChatCreateAccountBtn: string;
+  sharedChatLoginBtn: string;
+  sharedChatErrorTitle: string;
+  sharedChatLoadFailMsg: string;
+  sharedChatOpeningLabel: string;
+
+  // Sidebar footer & Plans screen
+  settingsBtnLabel: string;
+  planBtnLabel: string;
+  profileWordLabel: string;
+  plansScreenTitle: string;
+  currentPlanBadge: string;
+  activePlanBadge: string;
+  freePlanTitle: string;
+  freePlanPrice: string;
+  freePlanDesc: string;
+  proPlanTitle: string;
+  proPlanPrice: string;
+  proPlanDesc: string;
+  teamPlanTitle: string;
+  teamPlanPrice: string;
+  teamPlanDesc: string;
+  planFeatureChat: string;
+  planFeatureVoice: string;
+  planFeatureAgents: string;
+  planFeatureProAgents: string;
+  planFeaturePriority: string;
+  planFeatureTeam: string;
+  upgradeViaSupportBtn: string;
 }
 
 export const EN_EXTENDED_STRINGS: ExtendedTranslationStrings = {
@@ -484,5 +517,37 @@ export const EN_EXTENDED_STRINGS: ExtendedTranslationStrings = {
   weakPasswordTitle: 'Weak Password',
   verificationErrorTitle: 'Verification Error',
   passwordsDoNotMatchMsg: 'Passwords do not match.',
+
+  sharedChatGateTitle: 'Create Account to Open Shared Chat',
+  sharedChatGateMsg:
+    'This chat was shared with you. Create an AISA™ account (or log in) to view the conversation and continue chatting right inside it.',
+  sharedChatCreateAccountBtn: 'Create Account',
+  sharedChatLoginBtn: 'Already have an account? Log In',
+  sharedChatErrorTitle: 'Shared Chat Error',
+  sharedChatLoadFailMsg: 'Unable to open this shared chat right now.',
+  sharedChatOpeningLabel: 'Opening shared chat...',
+
+  settingsBtnLabel: 'Settings',
+  planBtnLabel: 'Plan',
+  profileWordLabel: 'Profile',
+  plansScreenTitle: 'AISA™ Plans',
+  currentPlanBadge: 'CURRENT PLAN',
+  activePlanBadge: 'ACTIVE',
+  freePlanTitle: 'Free Plan',
+  freePlanPrice: 'Free',
+  freePlanDesc: 'Essential AISA™ workspace for daily questions, voice chat, and exploration.',
+  proPlanTitle: 'Pro Plan',
+  proPlanPrice: '₹499 / month',
+  proPlanDesc: 'Faster priority AI responses, deeper context, and premium Marketplace agents.',
+  teamPlanTitle: 'Business / Team',
+  teamPlanPrice: 'Custom',
+  teamPlanDesc: 'Dedicated UWO™ ecosystem workflows, custom agents, and team support.',
+  planFeatureChat: '• AISA™ Assistant chat with multilingual replies & history',
+  planFeatureVoice: '• Free voice commands & on-device audio playback',
+  planFeatureAgents: '• Access to Marketplace AI agents',
+  planFeatureProAgents: '• Priority access to specialized Pro AI agents',
+  planFeaturePriority: '• Priority response speed & extended file analysis',
+  planFeatureTeam: '• Custom team deployment & dedicated support desk',
+  upgradeViaSupportBtn: 'Request Upgrade via Support',
 };
 

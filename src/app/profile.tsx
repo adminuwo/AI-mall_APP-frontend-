@@ -924,6 +924,34 @@ export default function ProfileScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
+              onPress={() => router.push('/tasks')}
+              style={styles.prefRow}
+              activeOpacity={0.75}
+            >
+              <View style={styles.prefLeft}>
+                <Ionicons name="checkbox-outline" size={17} color={colors.primaryText} />
+                <Text style={[styles.prefLabel, { color: colors.textDark }]}>
+                  {t('tasksReminders')}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={colors.textSubtle} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => router.push('/help')}
+              style={styles.prefRow}
+              activeOpacity={0.75}
+            >
+              <View style={styles.prefLeft}>
+                <Ionicons name="help-circle-outline" size={17} color={colors.primaryText} />
+                <Text style={[styles.prefLabel, { color: colors.textDark }]}>
+                  {t('helpSupport')}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={colors.textSubtle} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
               onPress={handleAbout}
               style={styles.prefRow}
               activeOpacity={0.75}

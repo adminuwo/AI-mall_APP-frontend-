@@ -87,6 +87,7 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
   const avatarLetter = displayName.charAt(0).toUpperCase();
   const avatarUri = resolveUserAvatarUrl(user?.avatar);
   const [avatarError, setAvatarError] = useState(false);
+  const [accountPopupVisible, setAccountPopupVisible] = useState(false);
 
   useEffect(() => {
     setAvatarError(false);
@@ -820,52 +821,93 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
         )}
       </View>
 
-      {/* Bottom Action Stack */}
-      <View style={styles.bottomStack}>
+      {/* Bottom Horizontal Icon Bar: Settings, Plan, Profile */}
+      <View
+        style={[
+          styles.bottomIconRow,
+          { borderTopColor: colors.borderLight },
+        ]}
+      >
         <TouchableOpacity
-          activeOpacity={0.85}
+          activeOpacity={0.78}
+          style={styles.bottomIconOnlyBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('settingsBtnLabel')}
           onPress={() => {
-            navigation.navigate('notifications');
+            navigation.navigate('profile');
             navigation.closeDrawer();
           }}
         >
           <View
             style={[
-              styles.bottomGradientCard,
+              styles.bottomIconTile,
               {
-                backgroundColor: colors.isDark ? colors.pillBg : '#C4B5FD',
-                borderWidth: 1,
-                borderColor: colors.isDark ? colors.cardBorder : '#A78BFA',
+                backgroundColor: colors.pillBg,
+                borderColor: colors.suggestionBorder,
               },
             ]}
           >
-            <View style={styles.bottomIconBox}>
-              <Ionicons name="notifications-outline" size={16} color="#FFFFFF" />
-            </View>
-            <Text style={[styles.bottomDarkLabel, { color: colors.isDark ? colors.textDark : '#1E1B4B' }]}>
-              {t('notifications').toUpperCase()}
-            </Text>
+            <Ionicons name="settings-outline" size={25} color={colors.primaryText} />
           </View>
+          <Text
+            style={[styles.bottomIconCaption, { color: colors.textMuted }]}
+            numberOfLines={1}
+          >
+            {t('settingsBtnLabel')}
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          activeOpacity={0.85}
+          activeOpacity={0.78}
+          style={styles.bottomIconOnlyBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('planBtnLabel')}
           onPress={() => {
-            navigation.navigate(isAuthenticated ? 'profile' : 'login');
+            navigation.navigate('plans');
             navigation.closeDrawer();
           }}
         >
           <View
             style={[
-              styles.bottomGradientCard,
+              styles.bottomIconTile,
               {
-                backgroundColor: colors.isDark ? colors.pillBg : '#C4B5FD',
-                borderWidth: 1,
-                borderColor: colors.isDark ? colors.cardBorder : '#A78BFA',
+                backgroundColor: colors.pillBg,
+                borderColor: colors.suggestionBorder,
               },
             ]}
           >
-            <View style={styles.profileAvatar}>
+            <Ionicons name="diamond-outline" size={25} color={colors.primaryText} />
+          </View>
+          <Text
+            style={[styles.bottomIconCaption, { color: colors.textMuted }]}
+            numberOfLines={1}
+          >
+            {t('planBtnLabel')}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.78}
+          style={styles.bottomIconOnlyBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('profileWordLabel')}
+          onPress={() => setAccountPopupVisible(true)}
+        >
+          <View
+            style={[
+              styles.bottomIconTile,
+              {
+                backgroundColor: colors.pillBg,
+                borderColor: colors.suggestionBorder,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.bottomAvatarOnly,
+                { borderColor: colors.primary },
+              ]}
+            >
               {avatarUri && !avatarError ? (
                 <Image
                   source={{ uri: avatarUri }}
@@ -874,70 +916,100 @@ export function CustomDrawerContent(props: CustomDrawerProps) {
                   accessibilityLabel={`${displayName} profile photo`}
                 />
               ) : (
-                <Text style={styles.profileAvatarText}>{avatarLetter}</Text>
+                <Text style={styles.bottomAvatarText}>{avatarLetter}</Text>
               )}
             </View>
-            <Text
-              style={[styles.profileName, { color: colors.isDark ? colors.textDark : '#1E1B4B' }]}
-              numberOfLines={1}
-            >
-              {displayName}
-            </Text>
-            <View style={styles.statusDot} />
           </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => {
-            navigation.navigate('help');
-            navigation.closeDrawer();
-          }}
-        >
-          <View
-            style={[
-              styles.bottomGradientCard,
-              {
-                backgroundColor: colors.isDark ? colors.pillBg : '#C4B5FD',
-                borderWidth: 1,
-                borderColor: colors.isDark ? colors.cardBorder : '#A78BFA',
-              },
-            ]}
+          <Text
+            style={[styles.bottomIconCaption, { color: colors.textMuted }]}
+            numberOfLines={1}
           >
-            <View style={styles.bottomIconBox}>
-              <Ionicons name="help-circle-outline" size={17} color="#FFFFFF" />
-            </View>
-            <Text style={[styles.bottomDarkLabel, { color: colors.isDark ? colors.textDark : '#1E1B4B' }]}>
-              {t('helpSupport').toUpperCase()}
-            </Text>
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.logoutCard,
-            colors.isDark && {
-              backgroundColor: 'rgba(239, 68, 68, 0.14)',
-              borderColor: 'rgba(239, 68, 68, 0.35)',
-            },
-          ]}
-          activeOpacity={0.82}
-          onPress={() => {
-            logout();
-            navigation.closeDrawer();
-            navigation.navigate('login');
-          }}
-        >
-          <Ionicons
-            name={isAuthenticated ? 'log-out-outline' : 'log-in-outline'}
-            size={17}
-            color="#EF4444"
-          />
-          <Text style={styles.logoutText}>
-            {isAuthenticated ? t('logOut').toUpperCase() : t('signIn').toUpperCase()}
+            {t('profileWordLabel')}
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* Profile Photo Quick Card Modal (Display Name, Email & Log Out) */}
+      <Modal
+        visible={accountPopupVisible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setAccountPopupVisible(false)}
+      >
+        <View style={styles.menuOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setAccountPopupVisible(false)}
+          />
+          <View
+            style={[
+              styles.accountPopupCard,
+              {
+                backgroundColor: colors.cardBg,
+                borderColor: colors.cardBorder,
+              },
+            ]}
+          >
+            <TouchableOpacity
+              onPress={() => setAccountPopupVisible(false)}
+              style={[styles.accountPopupClose, { backgroundColor: colors.surfaceBg }]}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="close" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
+
+            <View style={styles.accountPopupAvatar}>
+              {avatarUri && !avatarError ? (
+                <Image
+                  source={{ uri: avatarUri }}
+                  style={styles.profileAvatarImage}
+                  onError={() => setAvatarError(true)}
+                  accessibilityLabel={`${displayName} profile photo`}
+                />
+              ) : (
+                <Text style={styles.accountPopupAvatarText}>{avatarLetter}</Text>
+              )}
+            </View>
+
+            <Text style={[styles.accountPopupName, { color: colors.textDark }]} numberOfLines={1}>
+              {displayName}
+            </Text>
+            <Text style={[styles.accountPopupEmail, { color: colors.textMuted }]} numberOfLines={1}>
+              {user?.email || t('guest')}
+            </Text>
+
+            <TouchableOpacity
+              style={[
+                styles.logoutCard,
+                styles.accountPopupLogoutBtn,
+                colors.isDark && {
+                  backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                  borderColor: 'rgba(239, 68, 68, 0.35)',
+                },
+              ]}
+              activeOpacity={0.82}
+              onPress={() => {
+                setAccountPopupVisible(false);
+                if (isAuthenticated) {
+                  logout();
+                }
+                navigation.closeDrawer();
+                navigation.navigate('login');
+              }}
+            >
+              <Ionicons
+                name={isAuthenticated ? 'log-out-outline' : 'log-in-outline'}
+                size={17}
+                color="#EF4444"
+              />
+              <Text style={styles.logoutText}>
+                {isAuthenticated ? t('logOut').toUpperCase() : t('signIn').toUpperCase()}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* 3-Dots Chat Action Menu Modal */}
       <Modal
@@ -1561,62 +1633,55 @@ const styles = StyleSheet.create({
   navLabelInactive: {
     color: '#475569',
   },
-  bottomStack: {
+  bottomIconRow: {
     marginTop: 'auto',
-    gap: 10,
-  },
-  bottomGradientCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    gap: 12,
+    justifyContent: 'space-around',
+    paddingTop: 12,
+    paddingBottom: 18,
+    marginBottom: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  bottomIconBox: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: '#7C3AED',
+  bottomIconOnlyBtn: {
+    minWidth: 64,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  bottomIconTile: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bottomDarkLabel: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#1E1B4B',
-    letterSpacing: 0.5,
+  bottomIconCaption: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
-  profileAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  bottomAvatarOnly: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: '#7C3AED',
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  profileAvatarImage: {
-    width: '100%',
-    height: '100%',
-  },
-  profileAvatarText: {
-    fontSize: 12,
+  bottomAvatarText: {
+    fontSize: 13.5,
     fontWeight: '800',
     color: '#FFFFFF',
   },
-  profileName: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1E1B4B',
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: 'rgba(30, 27, 75, 0.35)',
-    marginRight: 4,
+  profileAvatarImage: {
+    width: '100%',
+    height: '100%',
   },
   logoutCard: {
     flexDirection: 'row',
@@ -1785,5 +1850,59 @@ const styles = StyleSheet.create({
     color: '#EF4444',
     marginTop: -6,
     marginBottom: 10,
+  },
+  accountPopupCard: {
+    width: '100%',
+    maxWidth: 320,
+    borderRadius: 22,
+    borderWidth: 1,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 20,
+    alignItems: 'center',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.22,
+    shadowRadius: 22,
+    elevation: 12,
+  },
+  accountPopupClose: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accountPopupAvatar: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: '#7C3AED',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    marginBottom: 12,
+  },
+  accountPopupAvatarText: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  accountPopupName: {
+    fontSize: 17,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  accountPopupEmail: {
+    fontSize: 13,
+    textAlign: 'center',
+    marginBottom: 18,
+  },
+  accountPopupLogoutBtn: {
+    width: '100%',
   },
 });

@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,7 +13,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { AisaLogo } from '../components/AisaLogo';
 import { AppTextInput as TextInput } from '../components/AppTextInput';
 import { GoogleLogo } from '../components/GoogleLogo';
@@ -21,7 +21,9 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useGoogleAuth } from '../hooks/useGoogleAuth';
 import {
+  getStoredPendingShareId,
   getStoredRememberedEmail,
+  setStoredPendingShareId,
   setStoredRememberedEmail,
 } from '../services/secureStorage';
 
@@ -32,11 +34,19 @@ export default function LoginScreen() {
   const { login } = useAuth();
   const { signInWithGoogle, googleLoading } = useGoogleAuth();
   const { t } = useLanguage();
+  const params = useLocalSearchParams<{ shareId?: string }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const incomingShareId = params.shareId?.trim();
+    if (incomingShareId) {
+      void setStoredPendingShareId(incomingShareId);
+    }
+  }, [params.shareId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -77,7 +87,13 @@ export default function LoginScreen() {
       }
       setPassword('');
       setShowPassword(false);
-      router.replace({ pathname: '/', params: { newChat: String(Date.now()) } });
+      const pendingShareId =
+        params.shareId?.trim() || (await getStoredPendingShareId());
+      if (pendingShareId) {
+        router.replace({ pathname: '/', params: { shareId: pendingShareId } });
+      } else {
+        router.replace({ pathname: '/', params: { newChat: String(Date.now()) } });
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Login failed.';
       if (
@@ -86,7 +102,15 @@ export default function LoginScreen() {
       ) {
         Alert.alert('Account Not Found', msg, [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Sign Up', onPress: () => router.push('/signup') },
+          {
+            text: 'Sign Up',
+            onPress: () =>
+              router.push(
+                params.shareId
+                  ? { pathname: '/signup', params: { shareId: params.shareId } }
+                  : '/signup'
+              ),
+          },
         ]);
       } else {
         Alert.alert('Login Error', msg);

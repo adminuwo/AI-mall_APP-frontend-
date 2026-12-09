@@ -16,6 +16,7 @@ import { logoutCurrentDeviceSession } from '../services/userWorkspaceApi';
 import { unregisterDevicePushNotifications } from '../services/pushNotifications';
 import {
   getStoredAuthToken,
+  getStoredPendingShareId,
   getStoredUser,
   setStoredUser,
 } from '../services/secureStorage';
@@ -547,7 +548,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
           }
           await googleLogin(accessToken || token, profileHint);
-          router.replace({ pathname: '/', params: { newChat: String(Date.now()) } });
+          const pendingShareId = await getStoredPendingShareId();
+          if (pendingShareId) {
+            router.replace({ pathname: '/', params: { shareId: pendingShareId } });
+          } else {
+            router.replace({ pathname: '/', params: { newChat: String(Date.now()) } });
+          }
         } catch (err) {
           const msg =
             err instanceof Error ? err.message : 'Google authentication failed.';
@@ -630,7 +636,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         avatar: gUser.photo ?? undefined,
         idToken: idToken ?? undefined,
       });
-      router.replace({ pathname: '/', params: { newChat: String(Date.now()) } });
+      const pendingShareId = await getStoredPendingShareId();
+      if (pendingShareId) {
+        router.replace({ pathname: '/', params: { shareId: pendingShareId } });
+      } else {
+        router.replace({ pathname: '/', params: { newChat: String(Date.now()) } });
+      }
     } catch (err) {
       if (isErrorWithCode(err)) {
         if (err.code === statusCodes.SIGN_IN_CANCELLED) {

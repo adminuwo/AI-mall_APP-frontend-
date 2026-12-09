@@ -406,6 +406,81 @@ export async function shareChatSession(
 }
 
 /**
+ * POST /chat/shared/:shareId/continue — Opens/forks a shared chat into the
+ * signed-in user's own account so they can read and continue chatting in it.
+ * Falls back to GET /chat/shared/:shareId?format=json + local session clone
+ * if the remote server hasn't deployed /continue yet.
+ */
+export async function continueSharedChatSession(shareId: string): Promise<{
+  sessionId: string;
+  title?: string;
+  messages: ChatMessageRecord[];
+}> {
+  const encodedShareId = encodeURIComponent(shareId);
+  try {
+    const { data } = await apiClient.post<{
+      sessionId?: string;
+      title?: string;
+      messages?: ChatMessageRecord[];
+    }>(`/chat/shared/${encodedShareId}/continue`, {});
+
+    if (data?.sessionId) {
+      return {
+        sessionId: data.sessionId,
+        title: data.title,
+        messages: Array.isArray(data.messages) ? data.messages : [],
+      };
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    const isRouteMissing =
+      msg.includes('404') || msg.toLowerCase().includes('cannot post');
+    if (!isRouteMissing) {
+      throw err;
+    }
+  }
+
+  // Fallback for older backend servers: load shared messages and persist into a new user session
+  const { data: sharedData } = await apiClient.get<{
+    sessionId?: string;
+    title?: string;
+    messages?: ChatMessageRecord[];
+  }>(`/chat/shared/${encodedShareId}?format=json`);
+
+  const sharedMessages = Array.isArray(sharedData?.messages)
+    ? sharedData.messages
+    : [];
+  const title = sharedData?.title || 'Shared AISA™ Chat';
+  const newSessionId = `sess_shared_${Date.now()}_${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
+
+  for (let idx = 0; idx < sharedMessages.length; idx++) {
+    const m = sharedMessages[idx];
+    const content = (m.content || m.text || m.message || '').trim();
+    if (!content) continue;
+    await apiClient.post(`/chat/${encodeURIComponent(newSessionId)}/message`, {
+      title,
+      message: {
+        id: m.id || m._id || `shared_msg_${Date.now()}_${idx}`,
+        role:
+          String(m.role) === 'assistant' || String(m.role) === 'model'
+            ? 'assistant'
+            : 'user',
+        content,
+        timestamp: Date.now(),
+      },
+    });
+  }
+
+  return {
+    sessionId: newSessionId,
+    title,
+    messages: sharedMessages,
+  };
+}
+
+/**
  * GET /chat/lock-pin/status — Check if signed-in account has a 4-digit Chat Lock PIN.
  */
 export async function getChatLockPinStatus(): Promise<{ hasPin: boolean }> {

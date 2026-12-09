@@ -17,6 +17,8 @@ interface AppHeaderProps {
   onNewChat?: () => void;
   onHistory?: () => void;
   onShareChat?: () => void;
+  onNotifications?: () => void;
+  unreadNotificationsCount?: number;
 }
 
 /**
@@ -28,6 +30,8 @@ export function AppHeader({
   onNewChat,
   onHistory,
   onShareChat,
+  onNotifications,
+  unreadNotificationsCount = 0,
 }: AppHeaderProps) {
   const navigation = useNavigation();
   const { colors } = useTheme();
@@ -89,6 +93,21 @@ export function AppHeader({
             {resolvedUserName}
           </Text>
         </View>
+
+        {onNotifications ? (
+          <TouchableOpacity
+            onPress={onNotifications}
+            style={[styles.newChatBtn, { backgroundColor: colors.pillBg }]}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={t('notifications')}
+          >
+            <Ionicons name="notifications-outline" size={18} color={colors.primaryText} />
+            {unreadNotificationsCount > 0 ? (
+              <View style={styles.notifDot} />
+            ) : null}
+          </TouchableOpacity>
+        ) : null}
 
         {onShareChat ? (
           <TouchableOpacity
@@ -164,9 +183,20 @@ const styles = StyleSheet.create({
   },
   userPill: {
     backgroundColor: COLORS.pillBg,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
+    maxWidth: 118,
+    flexShrink: 1,
+  },
+  notifDot: {
+    position: 'absolute',
+    top: 7,
+    right: 7,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#EF4444',
   },
   userPillText: {
     color: COLORS.primary,

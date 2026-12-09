@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -14,7 +14,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { AisaLogo } from '../components/AisaLogo';
 import { AppTextInput as TextInput } from '../components/AppTextInput';
 import { GoogleLogo } from '../components/GoogleLogo';
@@ -22,6 +22,10 @@ import { LegalPoliciesModal, LegalTab } from '../components/LegalPoliciesModal';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useGoogleAuth } from '../hooks/useGoogleAuth';
+import {
+  getStoredPendingShareId,
+  setStoredPendingShareId,
+} from '../services/secureStorage';
 
 type GenderOption = 'Male' | 'Female' | 'Other';
 
@@ -44,6 +48,7 @@ export default function SignupScreen() {
   const { signup, verifyEmailOtp, resendEmailOtp } = useAuth();
   const { signInWithGoogle, googleLoading } = useGoogleAuth();
   const { t } = useLanguage();
+  const params = useLocalSearchParams<{ shareId?: string }>();
   const [step, setStep] = useState<'form' | 'verify'>('form');
   const [fullName, setFullName] = useState('');
   const [gender, setGender] = useState<GenderOption>('Male');
@@ -57,6 +62,13 @@ export default function SignupScreen() {
   const [legalTab, setLegalTab] = useState<LegalTab>('terms');
   const [legalModalVisible, setLegalModalVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const incomingShareId = params.shareId?.trim();
+    if (incomingShareId) {
+      void setStoredPendingShareId(incomingShareId);
+    }
+  }, [params.shareId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -109,7 +121,13 @@ export default function SignupScreen() {
         setEmail('');
         setPassword('');
         setShowPassword(false);
-        router.replace({ pathname: '/', params: { newChat: String(Date.now()) } });
+        const pendingShareId =
+          params.shareId?.trim() || (await getStoredPendingShareId());
+        if (pendingShareId) {
+          router.replace({ pathname: '/', params: { shareId: pendingShareId } });
+        } else {
+          router.replace({ pathname: '/', params: { newChat: String(Date.now()) } });
+        }
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Signup failed.';
@@ -127,7 +145,13 @@ export default function SignupScreen() {
     try {
       setSubmitting(true);
       await verifyEmailOtp(email.trim(), otpCode.trim());
-      router.replace({ pathname: '/', params: { newChat: String(Date.now()) } });
+      const pendingShareId =
+        params.shareId?.trim() || (await getStoredPendingShareId());
+      if (pendingShareId) {
+        router.replace({ pathname: '/', params: { shareId: pendingShareId } });
+      } else {
+        router.replace({ pathname: '/', params: { newChat: String(Date.now()) } });
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Verification failed.';
       Alert.alert('Verification Error', msg);

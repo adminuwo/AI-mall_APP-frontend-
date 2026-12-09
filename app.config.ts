@@ -117,6 +117,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
               host: 'aimall24.com',
               pathPrefix: '/login',
             },
+            {
+              scheme: 'https',
+              host: 'aimall24.com',
+              pathPrefix: '/chat/shared',
+            },
+            {
+              scheme: 'https',
+              host: 'ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io',
+              pathPrefix: '/api/chat/shared',
+            },
           ],
           category: ['BROWSABLE', 'DEFAULT'],
         },

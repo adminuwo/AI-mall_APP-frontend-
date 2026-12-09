@@ -11,6 +11,7 @@ const SEEN_NOTIFICATIONS_KEY = 'aimall_seen_notification_ids';
 const PUSH_TOKEN_KEY = 'aimall_expo_push_token';
 const REMEMBERED_EMAIL_KEY = 'aimall_remembered_email';
 const LOCALE_PREF_KEY = 'aimall_locale_preference';
+const PENDING_SHARE_ID_KEY = 'aimall_pending_share_id';
 
 export interface StoredLocalePreference {
   countryCode: string;
@@ -220,6 +221,20 @@ export async function setStoredLocalePreference(
   pref: StoredLocalePreference
 ): Promise<void> {
   await setItem(LOCALE_PREF_KEY, JSON.stringify(pref));
+}
+
+export async function getStoredPendingShareId(): Promise<string | null> {
+  const raw = await getItem(PENDING_SHARE_ID_KEY);
+  return raw?.trim() || null;
+}
+
+export async function setStoredPendingShareId(shareId: string | null): Promise<void> {
+  const cleaned = shareId?.trim();
+  if (!cleaned) {
+    await deleteItem(PENDING_SHARE_ID_KEY);
+    return;
+  }
+  await setItem(PENDING_SHARE_ID_KEY, cleaned);
 }
 
 function generateRandomId(): string {

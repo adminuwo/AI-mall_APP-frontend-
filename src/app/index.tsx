@@ -3,12 +3,14 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  AppState,
   Clipboard,
   FlatList,
   Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
   Share,
   StyleSheet,
@@ -31,7 +33,7 @@ import {
 } from 'expo-audio';
 import * as ImagePicker from 'expo-image-picker';
 import { requireOptionalNativeModule } from 'expo-modules-core';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { AppHeader } from '../components/AppHeader';
 import { AppTextInput as TextInput } from '../components/AppTextInput';
 import { ensureDeviceFolderPermission } from '../components/DeviceFolderPermissionModal';
@@ -64,6 +66,7 @@ const SUGGESTION_ITEMS: Array<{
 import { API_BASE_URL } from '../constants/env';
 import {
   ChatSession,
+  continueSharedChatSession,
   deleteChatMessage,
   deleteChatSession,
   getChatSessionMessages,
@@ -74,6 +77,11 @@ import {
   submitMessageFeedback,
   voiceApi,
 } from '../services/aiMallApi';
+import {
+  getStoredPendingShareId,
+  setStoredPendingShareId,
+} from '../services/secureStorage';
+import { getNotifications } from '../services/userWorkspaceApi';
 
 interface ChatBranchVersion {
   id: string;
@@ -308,13 +316,14 @@ function TypingDotsBubble({ dotColor }: { dotColor: string }) {
  */
 export default function ChatScreen() {
   const { width } = useWindowDimensions();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isBootstrapping } = useAuth();
   const { colors } = useTheme();
   const { language, t } = useLanguage();
   const params = useLocalSearchParams<{
     initialPrompt?: string;
     sessionId?: string;
     newChat?: string;
+    shareId?: string;
   }>();
 
   const [inputText, setInputText] = useState('');
@@ -341,6 +350,9 @@ export default function ChatScreen() {
     selectedIndex: number;
   } | null>(null);
   const [loginPromptAction, setLoginPromptAction] = useState<string | null>(null);
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
+  const [pendingShareGateId, setPendingShareGateId] = useState<string | null>(null);
+  const [openingSharedChat, setOpeningSharedChat] = useState(false);
   const copyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chatInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -348,6 +360,7 @@ export default function ChatScreen() {
   const ttsStatus = useAudioPlayerStatus(ttsPlayer);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const [synthesizingMessageId, setSynthesizingMessageId] = useState<string | null>(null);
+  const ttsSessionSeqRef = useRef(0);
   const webTtsAudioRef = useRef<HTMLAudioElement | null>(null);
   const isRecordingRef = useRef(false);
   const voiceSessionSeqRef = useRef(0);
@@ -427,7 +440,7 @@ export default function ChatScreen() {
         }
       }
 
-      const minDeltaBytes = Math.floor(sampleRate * channels * 2 * 0.45);
+      const minDeltaBytes = Math.floor(sampleRate * channels * 2 * 1.2);
       if (
         !liveTranscribeInFlightRef.current &&
         hasSpeechInWindowRef.current &&
@@ -451,6 +464,36 @@ export default function ChatScreen() {
   const isCompact = width < 360;
   const maxContentWidth = Math.min(width - 32, 520);
 
+  const stopTtsPlayback = useCallback(() => {
+    ttsSessionSeqRef.current += 1;
+    setSpeakingMessageId(null);
+    setSynthesizingMessageId(null);
+    try {
+      ttsPlayer.pause();
+    } catch {
+      // Ignore player pause errors
+    }
+    if (webTtsAudioRef.current) {
+      try {
+        webTtsAudioRef.current.pause();
+        webTtsAudioRef.current = null;
+      } catch {
+        // Ignore
+      }
+    }
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore
+      }
+    }
+    const speech = getSpeechModule();
+    if (speech) {
+      void speech.stop().catch(() => {});
+    }
+  }, [ttsPlayer]);
+
   useEffect(() => {
     if (params.initialPrompt) {
       setInputText(params.initialPrompt);
@@ -461,6 +504,7 @@ export default function ChatScreen() {
     if (!params.newChat || params.newChat === lastNewChatRef.current) return;
     lastNewChatRef.current = params.newChat;
     lastLoadedSessionRef.current = null;
+    stopTtsPlayback();
     setActiveSessionId(null);
     setMessages([]);
     setInputText('');
@@ -476,6 +520,7 @@ export default function ChatScreen() {
     if (!sid || !isAuthenticated || !user || sid === lastLoadedSessionRef.current) return;
     const reqAccountKey = accountKey;
     lastLoadedSessionRef.current = sid;
+    stopTtsPlayback();
     (async () => {
       try {
         const res = await getChatSessionMessages(sid);
@@ -558,6 +603,7 @@ export default function ChatScreen() {
     if (prevAccountKeyRef.current === accountKey) return;
     prevAccountKeyRef.current = accountKey;
     stopLiveVoiceCapture();
+    stopTtsPlayback();
     lastLoadedSessionRef.current = null;
     lastNewChatRef.current = null;
     setActiveSessionId(null);
@@ -579,6 +625,74 @@ export default function ChatScreen() {
       });
     }
   }, [accountKey, params.initialPrompt, params.newChat, params.sessionId, stopLiveVoiceCapture]);
+
+  useEffect(() => {
+    if (isBootstrapping) return;
+    let active = true;
+
+    (async () => {
+      const incomingShare =
+        params.shareId?.trim() || (await getStoredPendingShareId());
+      if (!active || !incomingShare) return;
+
+      if (!isAuthenticated) {
+        await setStoredPendingShareId(incomingShare);
+        if (active) {
+          setPendingShareGateId(incomingShare);
+        }
+        return;
+      }
+
+      const reqAccountKey = activeAccountKeyRef.current;
+      setPendingShareGateId(null);
+      await setStoredPendingShareId(null);
+      if (params.shareId) {
+        router.setParams({ shareId: undefined });
+      }
+      stopTtsPlayback();
+      setOpeningSharedChat(true);
+
+      try {
+        const res = await continueSharedChatSession(incomingShare);
+        if (!active || activeAccountKeyRef.current !== reqAccountKey) return;
+        setActiveSessionId(res.sessionId);
+        lastLoadedSessionRef.current = res.sessionId;
+        setMessages(
+          res.messages.map((m, idx) => ({
+            id: m._id || m.id || `shared-${idx}-${Date.now()}`,
+            backendId: m._id || m.id,
+            role:
+              String(m.role) === 'assistant' || String(m.role) === 'model'
+                ? 'assistant'
+                : 'user',
+            text: m.content || m.text || m.message || '',
+          }))
+        );
+        void loadSessions();
+      } catch (err) {
+        if (!active) return;
+        const msg =
+          err instanceof Error ? err.message : t('sharedChatLoadFailMsg');
+        Alert.alert(t('sharedChatErrorTitle'), msg);
+      } finally {
+        if (active) {
+          setOpeningSharedChat(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [
+    accountKey,
+    isAuthenticated,
+    isBootstrapping,
+    loadSessions,
+    params.shareId,
+    stopTtsPlayback,
+    t,
+  ]);
 
   useEffect(() => {
     const speechMod = getSpeechRecognitionModule();
@@ -635,18 +749,49 @@ export default function ChatScreen() {
     };
   }, [voiceLevelAnim]);
 
+  useFocusEffect(
+    useCallback(() => {
+      if (isAuthenticated) {
+        void getNotifications()
+          .then((list) => {
+            const unread = list.filter((n) => !(n.read ?? n.isRead)).length;
+            setUnreadNotificationsCount(unread);
+          })
+          .catch(() => {});
+      } else {
+        setUnreadNotificationsCount(0);
+      }
+      return () => {
+        stopTtsPlayback();
+      };
+    }, [isAuthenticated, stopTtsPlayback])
+  );
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active') {
+        stopTtsPlayback();
+      }
+    });
+    return () => {
+      sub.remove();
+    };
+  }, [stopTtsPlayback]);
+
   useEffect(() => {
     return () => {
       stopLiveVoiceCapture();
+      stopTtsPlayback();
       if (copyResetTimerRef.current) {
         clearTimeout(copyResetTimerRef.current);
       }
     };
-  }, [stopLiveVoiceCapture]);
+  }, [stopLiveVoiceCapture, stopTtsPlayback]);
 
   const handleOpenSession = async (session: ChatSession) => {
     const sid = session.sessionId || session._id || session.id;
     if (!sid) return;
+    stopTtsPlayback();
     try {
       setLoadingSessions(true);
       const res = await getChatSessionMessages(sid);
@@ -676,6 +821,7 @@ export default function ChatScreen() {
         prev.filter((s) => (s.sessionId || s._id || s.id) !== sid)
       );
       if (activeSessionId === sid) {
+        stopTtsPlayback();
         setActiveSessionId(null);
         setMessages([]);
       }
@@ -735,35 +881,6 @@ export default function ChatScreen() {
     }
   }, [ttsStatus.didJustFinish]);
 
-  const stopTtsPlayback = useCallback(() => {
-    setSpeakingMessageId(null);
-    setSynthesizingMessageId(null);
-    try {
-      ttsPlayer.pause();
-    } catch {
-      // Ignore player pause errors
-    }
-    if (webTtsAudioRef.current) {
-      try {
-        webTtsAudioRef.current.pause();
-        webTtsAudioRef.current = null;
-      } catch {
-        // Ignore
-      }
-    }
-    if (Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // Ignore
-      }
-    }
-    const speech = getSpeechModule();
-    if (speech) {
-      void speech.stop().catch(() => {});
-    }
-  }, [ttsPlayer]);
-
   const handleSpeakMessage = async (msg: ChatMessage) => {
     if (!msg.text.trim()) return;
     if (speakingMessageId === msg.id) {
@@ -771,6 +888,7 @@ export default function ChatScreen() {
       return;
     }
     stopTtsPlayback();
+    const ttsSeq = ttsSessionSeqRef.current;
     try {
       const cleanText = msg.text.replace(/[#*_`~>]/g, ' ').replace(/\s+/g, ' ').trim();
       const speech = getSpeechModule();
@@ -781,8 +899,10 @@ export default function ChatScreen() {
             allowsRecording: false,
             playsInSilentMode: true,
           }).catch(() => {});
+          if (ttsSessionSeqRef.current !== ttsSeq) return;
         }
         await speech.stop().catch(() => {});
+        if (ttsSessionSeqRef.current !== ttsSeq) return;
         speech.speak(cleanText, {
           language: language.sttLocale || language.ttsLocale,
           rate: 1.0,
@@ -799,6 +919,7 @@ export default function ChatScreen() {
           cleanText,
           language.ttsLocale
         );
+        if (ttsSessionSeqRef.current !== ttsSeq) return;
         setSynthesizingMessageId(null);
         setSpeakingMessageId(msg.id);
 
@@ -814,10 +935,12 @@ export default function ChatScreen() {
           allowsRecording: false,
           playsInSilentMode: true,
         });
+        if (ttsSessionSeqRef.current !== ttsSeq) return;
         ttsPlayer.replace({ uri: dataUri });
         ttsPlayer.play();
         return;
       } catch (serverTtsErr) {
+        if (ttsSessionSeqRef.current !== ttsSeq) return;
         if (
           Platform.OS === 'web' &&
           typeof window !== 'undefined' &&
@@ -837,6 +960,7 @@ export default function ChatScreen() {
         throw serverTtsErr;
       }
     } catch (err) {
+      if (ttsSessionSeqRef.current !== ttsSeq) return;
       stopTtsPlayback();
       const errMsg = err instanceof Error ? err.message : 'Unable to play voice audio.';
       const friendly =
@@ -1261,11 +1385,11 @@ export default function ChatScreen() {
     }
     const { sampleRate, channels } = streamMetaRef.current;
     const bytesPerSecond = sampleRate * channels * 2;
-    // Wait for ~0.85s of speech on initial pass so multilingual auto-detection locks the spoken language cleanly
+    // Wait for >=1.8s of speech initially and >=1.2s per update so short clipped words do not trigger wrong-script STT hallucinations
     const minRequiredBytes =
       lastTranscribedBytesRef.current === 0
-        ? Math.floor(bytesPerSecond * 0.85)
-        : Math.floor(bytesPerSecond * 0.45);
+        ? Math.floor(bytesPerSecond * 1.8)
+        : Math.floor(bytesPerSecond * 1.2);
     if (pcmBytesCountRef.current - lastTranscribedBytesRef.current < minRequiredBytes) {
       return;
     }
@@ -1288,7 +1412,14 @@ export default function ChatScreen() {
       }
 
       lastTranscribedBytesRef.current = bytesSnapshot;
-      if (liveText) {
+      const hasUnexpectedArabicOrCjk =
+        language.code !== 'ar' &&
+        language.code !== 'zh' &&
+        language.code !== 'ja' &&
+        /[\u0600-\u06FF\u0750-\u077F\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/.test(
+          liveText
+        );
+      if (liveText && !hasUnexpectedArabicOrCjk) {
         latestWindowTranscriptRef.current = liveText;
         setInputText(
           composeVoiceTranscript(
@@ -1327,12 +1458,12 @@ export default function ChatScreen() {
         sessionSeq === voiceSessionSeqRef.current &&
         isRecordingRef.current &&
         hasSpeechInWindowRef.current &&
-        pcmBytesCountRef.current - lastTranscribedBytesRef.current >= Math.floor(bytesPerSecond * 0.45)
+        pcmBytesCountRef.current - lastTranscribedBytesRef.current >= Math.floor(bytesPerSecond * 1.2)
       ) {
         void runLiveTranscriptionPassRef.current();
       }
     }
-  }, [language.whisperCode]);
+  }, [language.code, language.whisperCode]);
 
   runLiveTranscriptionPassRef.current = runLiveTranscriptionPass;
 
@@ -1480,7 +1611,44 @@ export default function ChatScreen() {
       }
     }
 
-    // Prefer Whisper-backed live audio stream on native so any spoken language is auto-detected
+    // Prefer native Android/iOS speech recognition for clean real-time interim dictation without partial-clip STT script hallucinations; fall back to Whisper audio stream when unavailable.
+    const speechMod = getSpeechRecognitionModule();
+    if (
+      Platform.OS !== 'web' &&
+      speechMod &&
+      speechMod.isRecognitionAvailable() &&
+      language.code !== 'sa'
+    ) {
+      try {
+        const perm = await speechMod.requestPermissionsAsync();
+        if (!perm.granted) {
+          Alert.alert(
+            'Microphone Permission',
+            'Please allow microphone and speech recognition access in Settings to use voice input.'
+          );
+          return;
+        }
+        voicePrefixRef.current = inputText.trim();
+        usingNativeSpeechRef.current = true;
+        isRecordingRef.current = true;
+        voiceLevelAnim.setValue(0.15);
+        setIsRecording(true);
+        speechMod.start({
+          lang: language.sttLocale || resolveDeviceLocale(),
+          interimResults: true,
+          continuous: false,
+          addsPunctuation: true,
+          maxAlternatives: 1,
+        });
+        return;
+      } catch {
+        usingNativeSpeechRef.current = false;
+        isRecordingRef.current = false;
+        setIsRecording(false);
+      }
+    }
+
+    // Whisper-backed live audio stream fallback
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
@@ -1523,35 +1691,10 @@ export default function ChatScreen() {
       setIsRecording(true);
       liveTranscribeTimerRef.current = setInterval(() => {
         void runLiveTranscriptionPass();
-      }, 400);
+      }, 750);
       return;
     } catch (streamErr) {
       stopLiveVoiceCapture();
-      const speechMod = getSpeechRecognitionModule();
-      if (speechMod) {
-        try {
-          const perm = await speechMod.requestPermissionsAsync();
-          if (perm.granted) {
-            voicePrefixRef.current = inputText.trim();
-            usingNativeSpeechRef.current = true;
-            isRecordingRef.current = true;
-            voiceLevelAnim.setValue(0.15);
-            setIsRecording(true);
-            speechMod.start({
-              lang: language.sttLocale || resolveDeviceLocale(),
-              interimResults: true,
-              continuous: false,
-              addsPunctuation: true,
-              maxAlternatives: 1,
-            });
-            return;
-          }
-        } catch {
-          usingNativeSpeechRef.current = false;
-          isRecordingRef.current = false;
-          setIsRecording(false);
-        }
-      }
       const msg = streamErr instanceof Error ? streamErr.message : 'Unable to start voice recording.';
       Alert.alert('Voice Input Error', msg);
     }
@@ -1573,6 +1716,8 @@ export default function ChatScreen() {
               ? `${t('hiPrefix')} ${user.name.toUpperCase()}`
               : `${t('hiPrefix')} ${t('guest').toUpperCase()}`
           }
+          onNotifications={() => router.push('/notifications')}
+          unreadNotificationsCount={unreadNotificationsCount}
           onShareChat={
             messages.length > 0 ? () => void handleShareConversation() : undefined
           }
@@ -2007,6 +2152,122 @@ export default function ChatScreen() {
             </View>
           </View>
         </KeyboardAvoidingView>
+
+        {/* Shared Chat Account Creation Gate Modal */}
+        <Modal
+          visible={Boolean(pendingShareGateId) || openingSharedChat}
+          transparent
+          animationType="fade"
+          statusBarTranslucent
+          onRequestClose={() => {
+            if (!openingSharedChat) {
+              setPendingShareGateId(null);
+              void setStoredPendingShareId(null);
+            }
+          }}
+        >
+          <View style={styles.shareGateOverlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => {
+                if (!openingSharedChat) {
+                  setPendingShareGateId(null);
+                  void setStoredPendingShareId(null);
+                }
+              }}
+            />
+            <LinearGradient
+              colors={colors.modalGradient}
+              locations={[0, 0.5, 1]}
+              style={[styles.shareGateCard, { borderColor: colors.suggestionBorder }]}
+            >
+              {openingSharedChat ? (
+                <View style={styles.shareGateLoadingWrap}>
+                  <ActivityIndicator size="large" color={colors.primary} />
+                  <Text style={[styles.shareGateDesc, { color: colors.textMuted, marginBottom: 0 }]}>
+                    {t('sharedChatOpeningLabel')}
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setPendingShareGateId(null);
+                      void setStoredPendingShareId(null);
+                    }}
+                    style={[styles.shareGateCloseBtn, { backgroundColor: colors.backBtnBg }]}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  >
+                    <Ionicons name="close" size={18} color={colors.textMuted} />
+                  </TouchableOpacity>
+
+                  <Image
+                    source={AISA_LOGO}
+                    style={{ width: 52, height: 52, marginBottom: 12 }}
+                    resizeMode="contain"
+                  />
+
+                  <Text style={[styles.shareGateTitle, { color: colors.textDark }]}>
+                    {t('sharedChatGateTitle')}
+                  </Text>
+                  <Text style={[styles.shareGateDesc, { color: colors.textMuted }]}>
+                    {t('sharedChatGateMsg')}
+                  </Text>
+
+                  <TouchableOpacity
+                    onPress={() => {
+                      const sid = pendingShareGateId;
+                      setPendingShareGateId(null);
+                      router.push(
+                        sid
+                          ? { pathname: '/signup', params: { shareId: sid } }
+                          : '/signup'
+                      );
+                    }}
+                    activeOpacity={0.88}
+                    style={styles.shareGatePrimaryWrap}
+                  >
+                    <LinearGradient
+                      colors={[colors.primary, '#7C3AED']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.shareGatePrimaryBtn}
+                    >
+                      <Ionicons name="person-add-outline" size={17} color="#FFFFFF" />
+                      <Text style={styles.shareGatePrimaryText}>
+                        {t('sharedChatCreateAccountBtn')}
+                      </Text>
+                    </LinearGradient>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => {
+                      const sid = pendingShareGateId;
+                      setPendingShareGateId(null);
+                      router.push(
+                        sid
+                          ? { pathname: '/login', params: { shareId: sid } }
+                          : '/login'
+                      );
+                    }}
+                    activeOpacity={0.8}
+                    style={[
+                      styles.shareGateSecondaryBtn,
+                      {
+                        backgroundColor: colors.surfaceBg,
+                        borderColor: colors.borderLight,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.shareGateSecondaryText, { color: colors.primaryText }]}>
+                      {t('sharedChatLoginBtn')}
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </LinearGradient>
+          </View>
+        </Modal>
 
         {/* Chat Sessions History Modal */}
         <LoginRequiredModal
@@ -2838,5 +3099,85 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  shareGateOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(18, 17, 26, 0.56)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 22,
+  },
+  shareGateCard: {
+    width: '100%',
+    maxWidth: 365,
+    borderRadius: 26,
+    paddingHorizontal: 22,
+    paddingTop: 24,
+    paddingBottom: 20,
+    alignItems: 'center',
+    borderWidth: 1.2,
+    shadowColor: '#3B2FA3',
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.22,
+    shadowRadius: 24,
+    elevation: 12,
+  },
+  shareGateLoadingWrap: {
+    paddingVertical: 18,
+    alignItems: 'center',
+    gap: 12,
+  },
+  shareGateCloseBtn: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shareGateTitle: {
+    fontSize: 18.5,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  shareGateDesc: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    textAlign: 'center',
+    marginBottom: 18,
+  },
+  shareGatePrimaryWrap: {
+    width: '100%',
+    borderRadius: 14,
+    overflow: 'hidden',
+    marginBottom: 10,
+  },
+  shareGatePrimaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 13.5,
+  },
+  shareGatePrimaryText: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  shareGateSecondaryBtn: {
+    width: '100%',
+    paddingVertical: 11.5,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shareGateSecondaryText: {
+    fontSize: 13.5,
+    fontWeight: '700',
   },
 });
