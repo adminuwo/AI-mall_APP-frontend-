@@ -19,6 +19,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { setAudioModeAsync } from 'expo-audio';
 import { router } from 'expo-router';
 import { AisaLogo } from '../components/AisaLogo';
 import { AppTextInput as TextInput } from '../components/AppTextInput';
@@ -33,6 +34,17 @@ import { resolveAssetUrl, resolveUserAvatarUrl } from '../services/apiClient';
 import { setStoredRememberedEmail } from '../services/secureStorage';
 import { getCurrentDeviceLabel } from '../utils/deviceInfo';
 import { dismissKeyboardOnOutsideTap } from '../utils/keyboardDismiss';
+import {
+  detectMatchingPresetId,
+  DeviceVoiceOption,
+  formatVoicePreferenceSummary,
+  getSamplePhraseForLanguage,
+  getSpeechModule,
+  loadDeviceVoices,
+  VOICE_PITCH_OPTIONS,
+  VOICE_PRESETS,
+  VOICE_SPEED_OPTIONS,
+} from '../utils/voiceSettings';
 import {
   ActiveDeviceSession,
   changeMyPassword,
@@ -88,6 +100,8 @@ export default function ProfileScreen() {
     language,
     regionalLanguages,
     allLanguages,
+    voicePref,
+    setVoicePref,
     setCountryByCode,
     setLanguageByCode,
     t,
@@ -110,6 +124,18 @@ export default function ProfileScreen() {
   const [countrySearch, setCountrySearch] = useState('');
   const [languageModalVisible, setLanguageModalVisible] = useState(false);
   const [showAllLangsInPicker, setShowAllLangsInPicker] = useState(false);
+  const [voiceModalVisible, setVoiceModalVisible] = useState(false);
+  const [deviceVoices, setDeviceVoices] = useState<DeviceVoiceOption[]>([]);
+  const [loadingVoices, setLoadingVoices] = useState(false);
+  const [showAllDeviceVoices, setShowAllDeviceVoices] = useState(false);
+  const [isTestingVoice, setIsTestingVoice] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      const speech = getSpeechModule();
+      void speech?.stop().catch(() => {});
+    };
+  }, []);
   const [activeSessions, setActiveSessions] = useState<ActiveDeviceSession[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
@@ -865,6 +891,47 @@ export default function ProfileScreen() {
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
             </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => {
+                setShowAllDeviceVoices(false);
+                setVoiceModalVisible(true);
+                void (async () => {
+                  setLoadingVoices(true);
+                  try {
+                    const list = await loadDeviceVoices(
+                      language.sttLocale || language.ttsLocale
+                    );
+                    setDeviceVoices(list);
+                  } finally {
+                    setLoadingVoices(false);
+                  }
+                })();
+              }}
+              activeOpacity={0.8}
+              style={[
+                styles.securityCard,
+                { backgroundColor: colors.cardBg, borderColor: colors.cardBorder },
+              ]}
+            >
+              <View style={styles.securityLeft}>
+                <View style={[styles.securityIconBox, { backgroundColor: colors.pillBg }]}>
+                  <Ionicons name="volume-high-outline" size={18} color={colors.primaryText} />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={[styles.securityTitle, { color: colors.textDark }]}>
+                    {t('voiceSpeechTitle')}
+                  </Text>
+                  <Text
+                    style={[styles.securityDesc, { color: colors.textMuted }]}
+                    numberOfLines={1}
+                  >
+                    {formatVoicePreferenceSummary(voicePref, t('voiceSystemDefault'))}
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textSubtle} />
+            </TouchableOpacity>
           </View>
 
           {/* Preferences Card */}
@@ -1532,6 +1599,376 @@ export default function ProfileScreen() {
                   }
                 )}
               </ScrollView>
+            </LinearGradient>
+          </View>
+        </Modal>
+
+        {/* Free Voice & Speech Settings Modal (on-device expo-speech) */}
+        <Modal
+          visible={voiceModalVisible}
+          transparent
+          animationType="fade"
+          statusBarTranslucent
+          onRequestClose={() => {
+            const speech = getSpeechModule();
+            void speech?.stop().catch(() => {});
+            setIsTestingVoice(false);
+            setVoiceModalVisible(false);
+          }}
+        >
+          <View style={styles.modalOverlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => {
+                const speech = getSpeechModule();
+                void speech?.stop().catch(() => {});
+                setIsTestingVoice(false);
+                setVoiceModalVisible(false);
+              }}
+            />
+            <LinearGradient
+              colors={colors.modalGradient}
+              locations={[0, 0.5, 1]}
+              style={[styles.modalCard, { borderColor: colors.suggestionBorder }]}
+            >
+              <View style={styles.sessionsModalHeader}>
+                <Text style={[styles.modalTitleNoMargin, { color: colors.textDark }]}>
+                  {t('voiceSpeechTitle')}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    const speech = getSpeechModule();
+                    void speech?.stop().catch(() => {});
+                    setIsTestingVoice(false);
+                    setVoiceModalVisible(false);
+                  }}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Ionicons name="close" size={20} color={colors.textMuted} />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView
+                style={styles.voiceModalScroll}
+                contentContainerStyle={styles.voiceModalScrollContent}
+                showsVerticalScrollIndicator={false}
+              >
+                {/* Presets */}
+                <Text style={[styles.sessionsExpandedHeader, { color: colors.primaryText }]}>
+                  {t('voicePresetLabel')}
+                </Text>
+                <View style={styles.voiceChipsWrap}>
+                  {VOICE_PRESETS.map((preset) => {
+                    const active = voicePref.presetId === preset.id;
+                    return (
+                      <TouchableOpacity
+                        key={preset.id}
+                        onPress={() => {
+                          void setVoicePref({
+                            presetId: preset.id,
+                            rate: preset.rate,
+                            pitch: preset.pitch,
+                          });
+                        }}
+                        activeOpacity={0.8}
+                        style={[
+                          styles.voiceChip,
+                          {
+                            backgroundColor: active ? colors.primary : colors.surfaceBg,
+                            borderColor: active ? colors.primary : colors.borderLight,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.voiceChipText,
+                            { color: active ? '#FFFFFF' : colors.textDark },
+                          ]}
+                        >
+                          {preset.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Speaking Speed */}
+                <Text style={[styles.sessionsExpandedHeader, { color: colors.primaryText }]}>
+                  {t('voiceSpeedLabel')}
+                </Text>
+                <View style={styles.voiceChipsWrap}>
+                  {VOICE_SPEED_OPTIONS.map((opt) => {
+                    const active = Math.abs((voicePref.rate || 1.0) - opt.value) < 0.02;
+                    return (
+                      <TouchableOpacity
+                        key={opt.label}
+                        onPress={() => {
+                          const nextPresetId = detectMatchingPresetId(
+                            opt.value,
+                            voicePref.pitch || 1.0
+                          );
+                          void setVoicePref({
+                            presetId: nextPresetId,
+                            rate: opt.value,
+                          });
+                        }}
+                        activeOpacity={0.8}
+                        style={[
+                          styles.voiceChip,
+                          {
+                            backgroundColor: active ? colors.primary : colors.surfaceBg,
+                            borderColor: active ? colors.primary : colors.borderLight,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.voiceChipText,
+                            { color: active ? '#FFFFFF' : colors.textDark },
+                          ]}
+                        >
+                          {opt.tag} ({opt.label})
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Voice Pitch / Tone */}
+                <Text style={[styles.sessionsExpandedHeader, { color: colors.primaryText }]}>
+                  {t('voicePitchLabel')}
+                </Text>
+                <View style={styles.voiceChipsWrap}>
+                  {VOICE_PITCH_OPTIONS.map((opt) => {
+                    const active = Math.abs((voicePref.pitch || 1.0) - opt.value) < 0.02;
+                    return (
+                      <TouchableOpacity
+                        key={opt.label}
+                        onPress={() => {
+                          const nextPresetId = detectMatchingPresetId(
+                            voicePref.rate || 1.0,
+                            opt.value
+                          );
+                          void setVoicePref({
+                            presetId: nextPresetId,
+                            pitch: opt.value,
+                          });
+                        }}
+                        activeOpacity={0.8}
+                        style={[
+                          styles.voiceChip,
+                          {
+                            backgroundColor: active ? colors.primary : colors.surfaceBg,
+                            borderColor: active ? colors.primary : colors.borderLight,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.voiceChipText,
+                            { color: active ? '#FFFFFF' : colors.textDark },
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Device Voices List */}
+                <View style={styles.langFilterRow}>
+                  <Text style={[styles.sessionsExpandedHeader, { color: colors.primaryText }]}>
+                    {t('voiceDeviceListLabel')} ({language.sttLocale || language.ttsLocale})
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => setShowAllDeviceVoices((prev) => !prev)}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={[styles.langToggleLink, { color: colors.primary }]}>
+                      {showAllDeviceVoices
+                        ? t('voiceShowMatchingOnly')
+                        : t('voiceShowAllDevices')}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* System Default Option */}
+                <TouchableOpacity
+                  onPress={() => {
+                    void setVoicePref({ voiceId: '', voiceName: '' });
+                  }}
+                  activeOpacity={0.8}
+                  style={[
+                    styles.deviceRowCard,
+                    {
+                      backgroundColor: colors.surfaceBg,
+                      borderColor: !voicePref.voiceId ? colors.primary : colors.borderLight,
+                    },
+                  ]}
+                >
+                  <View style={[styles.deviceIconCircle, { backgroundColor: colors.pillBg }]}>
+                    <Ionicons name="sparkles-outline" size={17} color={colors.primaryText} />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text style={[styles.deviceName, { color: colors.textDark }]}>
+                      {t('voiceSystemDefault')}
+                    </Text>
+                    <Text style={[styles.deviceMeta, { color: colors.textMuted }]}>
+                      {t('voiceSystemDefaultDesc')}
+                    </Text>
+                  </View>
+                  {!voicePref.voiceId ? (
+                    <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
+                  ) : null}
+                </TouchableOpacity>
+
+                {loadingVoices ? (
+                  <View style={styles.sessionsLoadingBox}>
+                    <ActivityIndicator size="small" color={colors.primaryText} />
+                  </View>
+                ) : (
+                  (() => {
+                    const visibleVoices = showAllDeviceVoices
+                      ? deviceVoices
+                      : deviceVoices.filter((v) => v.isMatchingLocale);
+                    if (visibleVoices.length === 0) {
+                      return (
+                        <Text style={[styles.sessionsExpandedEmpty, { color: colors.textMuted }]}>
+                          {t('voiceNoVoicesFound')}
+                        </Text>
+                      );
+                    }
+                    return visibleVoices.map((v) => {
+                      const isSelected = voicePref.voiceId === v.identifier;
+                      return (
+                        <TouchableOpacity
+                          key={v.identifier}
+                          onPress={() => {
+                            void setVoicePref({
+                              voiceId: v.identifier,
+                              voiceName: v.displayLabel,
+                            });
+                          }}
+                          activeOpacity={0.8}
+                          style={[
+                            styles.deviceRowCard,
+                            {
+                              backgroundColor: colors.surfaceBg,
+                              borderColor: isSelected ? colors.primary : colors.borderLight,
+                            },
+                          ]}
+                        >
+                          <View
+                            style={[styles.deviceIconCircle, { backgroundColor: colors.pillBg }]}
+                          >
+                            <Ionicons
+                              name="mic-outline"
+                              size={16}
+                              color={colors.primaryText}
+                            />
+                          </View>
+                          <View style={styles.flex}>
+                            <Text style={[styles.deviceName, { color: colors.textDark }]}>
+                              {v.displayLabel}
+                            </Text>
+                            <Text style={[styles.deviceMeta, { color: colors.textMuted }]}>
+                              {v.language} • {v.quality}
+                            </Text>
+                          </View>
+                          {isSelected ? (
+                            <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
+                          ) : null}
+                        </TouchableOpacity>
+                      );
+                    });
+                  })()
+                )}
+              </ScrollView>
+
+              <View style={styles.modalActions}>
+                <TouchableOpacity
+                  onPress={() => {
+                    const speech = getSpeechModule();
+                    if (isTestingVoice) {
+                      void speech?.stop().catch(() => {});
+                      if (Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                        window.speechSynthesis.cancel();
+                      }
+                      setIsTestingVoice(false);
+                      return;
+                    }
+                    const sample = getSamplePhraseForLanguage(language.code);
+                    if (speech) {
+                      setIsTestingVoice(true);
+                      void (async () => {
+                        if (Platform.OS !== 'web') {
+                          await setAudioModeAsync({
+                            allowsRecording: false,
+                            playsInSilentMode: true,
+                          }).catch(() => {});
+                        }
+                        await speech.stop().catch(() => {});
+                        speech.speak(sample, {
+                          language: language.sttLocale || language.ttsLocale,
+                          rate: voicePref.rate || 1.0,
+                          pitch: voicePref.pitch || 1.0,
+                          ...(voicePref.voiceId ? { voice: voicePref.voiceId } : {}),
+                          onDone: () => setIsTestingVoice(false),
+                          onStopped: () => setIsTestingVoice(false),
+                          onError: () => setIsTestingVoice(false),
+                        });
+                      })();
+                    } else if (
+                      Platform.OS === 'web' &&
+                      typeof window !== 'undefined' &&
+                      'speechSynthesis' in window &&
+                      typeof SpeechSynthesisUtterance !== 'undefined'
+                    ) {
+                      setIsTestingVoice(true);
+                      window.speechSynthesis.cancel();
+                      const u = new SpeechSynthesisUtterance(sample);
+                      u.lang = language.sttLocale || language.ttsLocale;
+                      u.rate = voicePref.rate || 1.0;
+                      u.pitch = voicePref.pitch || 1.0;
+                      u.onend = () => setIsTestingVoice(false);
+                      u.onerror = () => setIsTestingVoice(false);
+                      window.speechSynthesis.speak(u);
+                    }
+                  }}
+                  style={[
+                    styles.modalCancelBtn,
+                    {
+                      backgroundColor: colors.surfaceBg,
+                      borderColor: colors.borderLight,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.modalCancelText, { color: colors.primaryText }]}>
+                    {isTestingVoice ? t('voiceStopTestBtn') : t('voiceTestBtn')}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    const speech = getSpeechModule();
+                    void speech?.stop().catch(() => {});
+                    setIsTestingVoice(false);
+                    setVoiceModalVisible(false);
+                  }}
+                  activeOpacity={0.86}
+                  style={styles.modalSaveWrap}
+                >
+                  <LinearGradient
+                    colors={[colors.primary, '#7C3AED']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.modalSaveBtn}
+                  >
+                    <Text style={styles.modalSaveText}>{t('close')}</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
             </LinearGradient>
           </View>
         </Modal>
@@ -2445,5 +2882,28 @@ const styles = StyleSheet.create({
   },
   modalSaveWrapDisabled: {
     opacity: 0.45,
+  },
+  voiceModalScroll: {
+    maxHeight: 380,
+    marginBottom: 14,
+  },
+  voiceModalScrollContent: {
+    gap: 10,
+    paddingBottom: 4,
+  },
+  voiceChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  voiceChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  voiceChipText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

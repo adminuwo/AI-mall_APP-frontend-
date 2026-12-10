@@ -11,11 +11,20 @@ const SEEN_NOTIFICATIONS_KEY = 'aimall_seen_notification_ids';
 const PUSH_TOKEN_KEY = 'aimall_expo_push_token';
 const REMEMBERED_EMAIL_KEY = 'aimall_remembered_email';
 const LOCALE_PREF_KEY = 'aimall_locale_preference';
+const VOICE_PREF_KEY = 'aimall_voice_preference';
 const PENDING_SHARE_ID_KEY = 'aimall_pending_share_id';
 
 export interface StoredLocalePreference {
   countryCode: string;
   languageCode: string;
+}
+
+export interface StoredVoicePreference {
+  presetId: string;
+  voiceId: string;
+  voiceName: string;
+  rate: number;
+  pitch: number;
 }
 
 export type CookieConsentChoice = 'all' | 'essential';
@@ -221,6 +230,37 @@ export async function setStoredLocalePreference(
   pref: StoredLocalePreference
 ): Promise<void> {
   await setItem(LOCALE_PREF_KEY, JSON.stringify(pref));
+}
+
+export async function getStoredVoicePreference(): Promise<StoredVoicePreference | null> {
+  const raw = await getItem(VOICE_PREF_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<StoredVoicePreference>;
+    const rate =
+      typeof parsed.rate === 'number' && Number.isFinite(parsed.rate)
+        ? Math.min(2.0, Math.max(0.5, parsed.rate))
+        : 1.0;
+    const pitch =
+      typeof parsed.pitch === 'number' && Number.isFinite(parsed.pitch)
+        ? Math.min(2.0, Math.max(0.5, parsed.pitch))
+        : 1.0;
+    return {
+      presetId: typeof parsed.presetId === 'string' && parsed.presetId ? parsed.presetId : 'natural',
+      voiceId: typeof parsed.voiceId === 'string' ? parsed.voiceId : '',
+      voiceName: typeof parsed.voiceName === 'string' ? parsed.voiceName : '',
+      rate,
+      pitch,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function setStoredVoicePreference(
+  pref: StoredVoicePreference
+): Promise<void> {
+  await setItem(VOICE_PREF_KEY, JSON.stringify(pref));
 }
 
 export async function getStoredPendingShareId(): Promise<string | null> {

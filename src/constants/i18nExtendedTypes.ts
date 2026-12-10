@@ -262,6 +262,20 @@ export interface ExtendedTranslationStrings {
   planFeaturePriority: string;
   planFeatureTeam: string;
   upgradeViaSupportBtn: string;
+
+  // Voice & Speech settings
+  voiceSpeechTitle: string;
+  voicePresetLabel: string;
+  voiceSpeedLabel: string;
+  voicePitchLabel: string;
+  voiceDeviceListLabel: string;
+  voiceSystemDefault: string;
+  voiceSystemDefaultDesc: string;
+  voiceShowAllDevices: string;
+  voiceShowMatchingOnly: string;
+  voiceTestBtn: string;
+  voiceStopTestBtn: string;
+  voiceNoVoicesFound: string;
 }
 
 export const EN_EXTENDED_STRINGS: ExtendedTranslationStrings = {
@@ -549,5 +563,18 @@ export const EN_EXTENDED_STRINGS: ExtendedTranslationStrings = {
   planFeaturePriority: '• Priority response speed & extended file analysis',
   planFeatureTeam: '• Custom team deployment & dedicated support desk',
   upgradeViaSupportBtn: 'Request Upgrade via Support',
+
+  voiceSpeechTitle: 'Voice & Speech',
+  voicePresetLabel: 'VOICE PRESET',
+  voiceSpeedLabel: 'SPEAKING SPEED',
+  voicePitchLabel: 'VOICE PITCH / TONE',
+  voiceDeviceListLabel: 'PHONE VOICES',
+  voiceSystemDefault: 'System Default',
+  voiceSystemDefaultDesc: 'Automatically uses best device voice for selected language',
+  voiceShowAllDevices: 'Show all installed voices',
+  voiceShowMatchingOnly: 'Filter by app language',
+  voiceTestBtn: 'Test Voice',
+  voiceStopTestBtn: 'Stop Preview',
+  voiceNoVoicesFound: 'No extra voices found on this device. System Default will be used.',
 };
 

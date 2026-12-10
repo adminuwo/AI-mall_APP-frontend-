@@ -13,12 +13,16 @@ import {
 import { useAuth } from './AuthContext';
 import {
   getStoredLocalePreference,
+  getStoredVoicePreference,
   setStoredLocalePreference,
+  setStoredVoicePreference,
+  StoredVoicePreference,
 } from '../services/secureStorage';
 import {
   updatePersonalizations,
   updateUserProfile,
 } from '../services/userWorkspaceApi';
+import { DEFAULT_VOICE_PREFERENCE } from '../utils/voiceSettings';
 
 interface LanguageContextValue {
   country: CountryRegionOption;
@@ -26,6 +30,12 @@ interface LanguageContextValue {
   languageCode: LanguageCode;
   regionalLanguages: LanguageOption[];
   allLanguages: LanguageOption[];
+  voicePref: StoredVoicePreference;
+  setVoicePref: (
+    next:
+      | Partial<StoredVoicePreference>
+      | ((prev: StoredVoicePreference) => StoredVoicePreference)
+  ) => Promise<void>;
   setCountryByCode: (countryCode: string) => Promise<void>;
   setLanguageByCode: (langCode: LanguageCode) => Promise<void>;
   t: (key: keyof TranslationStrings) => string;
@@ -39,14 +49,23 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, updateLocalUser } = useAuth();
   const [countryCode, setCountryCodeState] = useState<string>(DEFAULT_COUNTRY.code);
   const [languageCode, setLanguageCodeState] = useState<LanguageCode>('en');
+  const [voicePref, setVoicePrefState] = useState<StoredVoicePreference>(
+    DEFAULT_VOICE_PREFERENCE
+  );
   const [hydratedLocal, setHydratedLocal] = useState(false);
   const hasExplicitLocalPrefRef = React.useRef(false);
 
-  // Load local persisted country & language on startup
+  // Load local persisted country, language & voice settings on startup
   useEffect(() => {
     (async () => {
       try {
-        const stored = await getStoredLocalePreference();
+        const [stored, storedVoice] = await Promise.all([
+          getStoredLocalePreference(),
+          getStoredVoicePreference(),
+        ]);
+        if (storedVoice) {
+          setVoicePrefState(storedVoice);
+        }
         if (stored) {
           hasExplicitLocalPrefRef.current = true;
           const matchedCountry = resolveCountryByInput(stored.countryCode);
@@ -167,6 +186,23 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     [isAuthenticated, updateLocalUser, user?.personalizations]
   );
 
+  const setVoicePref = useCallback(
+    async (
+      next:
+        | Partial<StoredVoicePreference>
+        | ((prev: StoredVoicePreference) => StoredVoicePreference)
+    ) => {
+      let resolved: StoredVoicePreference = DEFAULT_VOICE_PREFERENCE;
+      setVoicePrefState((prev) => {
+        resolved =
+          typeof next === 'function' ? next(prev) : { ...prev, ...next };
+        return resolved;
+      });
+      await setStoredVoicePreference(resolved);
+    },
+    []
+  );
+
   const setCountryByCode = useCallback(
     async (nextCode: string) => {
       const targetCountry = resolveCountryByInput(nextCode) || DEFAULT_COUNTRY;
@@ -175,19 +211,25 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       const nextLang = LANGUAGE_OPTIONS[nextLangCode] || LANGUAGE_OPTIONS.en;
 
       setCountryCodeState(targetCountry.code);
+      if (nextLang.code !== languageCode && voicePref.voiceId) {
+        void setVoicePref({ voiceId: '', voiceName: '' });
+      }
       setLanguageCodeState(nextLang.code);
       await persistSelection(targetCountry, nextLang);
     },
-    [persistSelection]
+    [languageCode, persistSelection, setVoicePref, voicePref.voiceId]
   );
 
   const setLanguageByCode = useCallback(
     async (nextLangCode: LanguageCode) => {
       const nextLang = LANGUAGE_OPTIONS[nextLangCode] || LANGUAGE_OPTIONS.en;
+      if (nextLang.code !== languageCode && voicePref.voiceId) {
+        void setVoicePref({ voiceId: '', voiceName: '' });
+      }
       setLanguageCodeState(nextLang.code);
       await persistSelection(country, nextLang);
     },
-    [country, persistSelection]
+    [country, languageCode, persistSelection, setVoicePref, voicePref.voiceId]
   );
 
   const t = useCallback(
@@ -203,6 +245,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         languageCode,
         regionalLanguages,
         allLanguages,
+        voicePref,
+        setVoicePref,
         setCountryByCode,
         setLanguageByCode,
         t,

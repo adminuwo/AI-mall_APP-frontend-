@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, LogBox, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Linking, LogBox, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -29,7 +29,7 @@ if (splashScreenModule) {
   void splashScreenModule.preventAutoHideAsync().catch(() => {});
 }
 
-if (requireOptionalNativeModule('ExpoWebBrowser')) {
+if (Platform.OS === 'web' || requireOptionalNativeModule('ExpoWebBrowser')) {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const WebBrowser = require('expo-web-browser') as typeof import('expo-web-browser');
   WebBrowser.maybeCompleteAuthSession();

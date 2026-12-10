@@ -21,12 +21,7 @@ import {
   setStoredUser,
 } from '../services/secureStorage';
 
-const hasWebGoogleAuth =
-  Platform.OS === 'web' &&
-  Boolean(
-    requireOptionalNativeModule('ExpoWebBrowser') &&
-      requireOptionalNativeModule('ExpoCrypto')
-  );
+const hasWebGoogleAuth = Platform.OS === 'web' && Boolean(ENV.googleClientId);
 
 function getNativeGoogleSignin():
   | typeof import('@react-native-google-signin/google-signin')

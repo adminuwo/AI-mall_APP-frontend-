@@ -82,6 +82,7 @@ import {
   setStoredPendingShareId,
 } from '../services/secureStorage';
 import { getNotifications } from '../services/userWorkspaceApi';
+import { getSpeechModule } from '../utils/voiceSettings';
 
 interface ChatBranchVersion {
   id: string;
@@ -167,18 +168,6 @@ function getSpeechRecognitionModule():
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const mod = require('expo-speech-recognition') as typeof import('expo-speech-recognition');
     return mod.ExpoSpeechRecognitionModule;
-  } catch {
-    return null;
-  }
-}
-
-function getSpeechModule(): typeof import('expo-speech') | null {
-  const available =
-    Platform.OS === 'web' || Boolean(requireOptionalNativeModule('ExpoSpeech'));
-  if (!available) return null;
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('expo-speech') as typeof import('expo-speech');
   } catch {
     return null;
   }
@@ -318,7 +307,7 @@ export default function ChatScreen() {
   const { width } = useWindowDimensions();
   const { user, isAuthenticated, isBootstrapping } = useAuth();
   const { colors } = useTheme();
-  const { language, t } = useLanguage();
+  const { language, voicePref, t } = useLanguage();
   const params = useLocalSearchParams<{
     initialPrompt?: string;
     sessionId?: string;
@@ -905,7 +894,9 @@ export default function ChatScreen() {
         if (ttsSessionSeqRef.current !== ttsSeq) return;
         speech.speak(cleanText, {
           language: language.sttLocale || language.ttsLocale,
-          rate: 1.0,
+          rate: voicePref.rate || 1.0,
+          pitch: voicePref.pitch || 1.0,
+          ...(voicePref.voiceId ? { voice: voicePref.voiceId } : {}),
           onDone: () => setSpeakingMessageId((prev) => (prev === msg.id ? null : prev)),
           onStopped: () => setSpeakingMessageId((prev) => (prev === msg.id ? null : prev)),
           onError: () => setSpeakingMessageId((prev) => (prev === msg.id ? null : prev)),
@@ -952,6 +943,16 @@ export default function ChatScreen() {
           window.speechSynthesis.cancel();
           const utterance = new SpeechSynthesisUtterance(cleanText);
           utterance.lang = language.sttLocale || language.ttsLocale;
+          utterance.rate = voicePref.rate || 1.0;
+          utterance.pitch = voicePref.pitch || 1.0;
+          if (voicePref.voiceId) {
+            const matchedWebVoice = window.speechSynthesis
+              .getVoices()
+              .find((v) => v.voiceURI === voicePref.voiceId || v.name === voicePref.voiceId);
+            if (matchedWebVoice) {
+              utterance.voice = matchedWebVoice;
+            }
+          }
           utterance.onend = () => setSpeakingMessageId(null);
           utterance.onerror = () => setSpeakingMessageId(null);
           window.speechSynthesis.speak(utterance);
