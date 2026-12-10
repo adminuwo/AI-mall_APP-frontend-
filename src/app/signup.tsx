@@ -22,6 +22,7 @@ import { LegalPoliciesModal, LegalTab } from '../components/LegalPoliciesModal';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useGoogleAuth } from '../hooks/useGoogleAuth';
+import { useKeyboardHeight } from '../utils/keyboardDismiss';
 import {
   getStoredPendingShareId,
   setStoredPendingShareId,
@@ -50,6 +51,7 @@ export default function SignupScreen() {
   const { t } = useLanguage();
   const params = useLocalSearchParams<{ shareId?: string }>();
   const [step, setStep] = useState<'form' | 'verify'>('form');
+  const keyboardHeight = useKeyboardHeight();
   const [fullName, setFullName] = useState('');
   const [gender, setGender] = useState<GenderOption>('Male');
   const [role, setRole] = useState('');
@@ -192,7 +194,12 @@ export default function SignupScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[
+              styles.scrollContent,
+              Platform.OS === 'android' && keyboardHeight > 0
+                ? { paddingBottom: 24 + keyboardHeight }
+                : null,
+            ]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >

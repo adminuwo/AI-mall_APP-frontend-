@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Image,
+  KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
@@ -33,7 +34,7 @@ import { AppThemeName, useTheme } from '../context/ThemeContext';
 import { resolveAssetUrl, resolveUserAvatarUrl } from '../services/apiClient';
 import { setStoredRememberedEmail } from '../services/secureStorage';
 import { getCurrentDeviceLabel } from '../utils/deviceInfo';
-import { dismissKeyboardOnOutsideTap } from '../utils/keyboardDismiss';
+import { dismissKeyboardOnOutsideTap, useKeyboardHeight } from '../utils/keyboardDismiss';
 import {
   detectMatchingPresetId,
   DeviceVoiceOption,
@@ -129,6 +130,8 @@ export default function ProfileScreen() {
   const [loadingVoices, setLoadingVoices] = useState(false);
   const [showAllDeviceVoices, setShowAllDeviceVoices] = useState(false);
   const [isTestingVoice, setIsTestingVoice] = useState(false);
+  const keyboardHeight = useKeyboardHeight();
+  const changePwScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
     return () => {
@@ -543,7 +546,12 @@ export default function ProfileScreen() {
     >
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingBottom: 24 + (Platform.OS === 'android' ? keyboardHeight : 0),
+            },
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -1380,7 +1388,18 @@ export default function ProfileScreen() {
           statusBarTranslucent
           onRequestClose={() => setCountryModalVisible(false)}
         >
-          <View style={styles.modalOverlay}>
+          <KeyboardAvoidingView
+            style={styles.flex}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+          <View
+            style={[
+              styles.modalOverlay,
+              Platform.OS === 'android' && keyboardHeight > 0
+                ? { paddingBottom: keyboardHeight }
+                : null,
+            ]}
+          >
             <Pressable
               style={StyleSheet.absoluteFill}
               onPress={() => setCountryModalVisible(false)}
@@ -1488,6 +1507,7 @@ export default function ProfileScreen() {
               </ScrollView>
             </LinearGradient>
           </View>
+          </KeyboardAvoidingView>
         </Modal>
 
         {/* App Language Picker Modal */}
@@ -1981,8 +2001,17 @@ export default function ProfileScreen() {
           statusBarTranslucent
           onRequestClose={() => setChangePwVisible(false)}
         >
+          <KeyboardAvoidingView
+            style={styles.flex}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
           <View
-            style={styles.modalOverlay}
+            style={[
+              styles.modalOverlay,
+              Platform.OS === 'android' && keyboardHeight > 0
+                ? { paddingBottom: keyboardHeight }
+                : null,
+            ]}
             onTouchEnd={dismissKeyboardOnOutsideTap}
           >
             <Pressable
@@ -1992,8 +2021,18 @@ export default function ProfileScreen() {
             <LinearGradient
               colors={colors.modalGradient}
               locations={[0, 0.5, 1]}
-              style={[styles.modalCard, { borderColor: colors.suggestionBorder }]}
+              style={[
+                styles.modalCard,
+                styles.modalCardKeyboardSafe,
+                { borderColor: colors.suggestionBorder },
+              ]}
             >
+              <ScrollView
+                ref={changePwScrollRef}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                bounces={false}
+              >
               <Text style={[styles.modalTitle, { color: colors.textDark }]}>
                 {t('changePassword')}
               </Text>
@@ -2050,6 +2089,11 @@ export default function ProfileScreen() {
                   secureTextEntry={!showNewPw}
                   placeholder={t('min6CharsPlaceholder')}
                   placeholderTextColor={colors.textSubtle}
+                  onFocus={() => {
+                    setTimeout(() => {
+                      changePwScrollRef.current?.scrollTo({ y: 60, animated: true });
+                    }, 120);
+                  }}
                   style={[styles.modalInputField, { color: colors.textDark }]}
                 />
                 <TouchableOpacity
@@ -2084,6 +2128,11 @@ export default function ProfileScreen() {
                   secureTextEntry={!showConfirmPw}
                   placeholder={t('confirmPasswordPlaceholder')}
                   placeholderTextColor={colors.textSubtle}
+                  onFocus={() => {
+                    setTimeout(() => {
+                      changePwScrollRef.current?.scrollToEnd({ animated: true });
+                    }, 120);
+                  }}
                   style={[styles.modalInputField, { color: colors.textDark }]}
                 />
                 <TouchableOpacity
@@ -2135,8 +2184,10 @@ export default function ProfileScreen() {
                   </LinearGradient>
                 </TouchableOpacity>
               </View>
+              </ScrollView>
             </LinearGradient>
           </View>
+          </KeyboardAvoidingView>
         </Modal>
 
         {/* Delete Account Confirmation Modal */}
@@ -2149,8 +2200,17 @@ export default function ProfileScreen() {
             if (!deletingAccount) setDeleteModalVisible(false);
           }}
         >
+          <KeyboardAvoidingView
+            style={styles.flex}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
           <View
-            style={styles.modalOverlay}
+            style={[
+              styles.modalOverlay,
+              Platform.OS === 'android' && keyboardHeight > 0
+                ? { paddingBottom: keyboardHeight }
+                : null,
+            ]}
             onTouchEnd={dismissKeyboardOnOutsideTap}
           >
             <Pressable
@@ -2162,8 +2222,17 @@ export default function ProfileScreen() {
             <LinearGradient
               colors={colors.modalGradient}
               locations={[0, 0.5, 1]}
-              style={[styles.modalCard, { borderColor: colors.suggestionBorder }]}
+              style={[
+                styles.modalCard,
+                styles.modalCardKeyboardSafe,
+                { borderColor: colors.suggestionBorder },
+              ]}
             >
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                bounces={false}
+              >
               <View style={styles.deleteHeaderCenter}>
                 <View style={styles.deleteIconBadge}>
                   <Ionicons name="warning-outline" size={24} color="#DC2626" />
@@ -2253,8 +2322,10 @@ export default function ProfileScreen() {
                   </LinearGradient>
                 </TouchableOpacity>
               </View>
+              </ScrollView>
             </LinearGradient>
           </View>
+          </KeyboardAvoidingView>
         </Modal>
       </SafeAreaView>
     </LinearGradient>
@@ -2692,6 +2763,9 @@ const styles = StyleSheet.create({
     borderWidth: 1.2,
     borderColor: COLORS.suggestionBorder,
   },
+  modalCardKeyboardSafe: {
+    maxHeight: '88%',
+  },
   sessionsModalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2783,7 +2857,8 @@ const styles = StyleSheet.create({
   },
   modalInputField: {
     flex: 1,
-    paddingVertical: 10,
+    minHeight: 42,
+    paddingVertical: 8,
     fontSize: 14,
     color: COLORS.textDark,
   },

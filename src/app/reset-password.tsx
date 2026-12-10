@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { ComponentRef, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -19,6 +19,7 @@ import { AppTextInput as TextInput } from '../components/AppTextInput';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
+import { useKeyboardHeight } from '../utils/keyboardDismiss';
 
 const OTP_LENGTH = 6;
 
@@ -45,6 +46,19 @@ export default function ResetPasswordScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   const otpRefs = useRef<Array<{ focus: () => void } | null>>([]);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const newPasswordYRef = useRef(0);
+  const confirmPasswordYRef = useRef(0);
+  const keyboardHeight = useKeyboardHeight();
+
+  const scrollToField = (y: number) => {
+    setTimeout(() => {
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, y - 90),
+        animated: true,
+      });
+    }, 120);
+  };
 
   const handleSendOtp = async (isResend = false) => {
     const trimmed = email.trim();
@@ -182,7 +196,13 @@ export default function ResetPasswordScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView
-            contentContainerStyle={styles.scrollContent}
+            ref={scrollRef}
+            contentContainerStyle={[
+              styles.scrollContent,
+              {
+                paddingBottom: 36 + (Platform.OS === 'android' ? keyboardHeight : 0),
+              },
+            ]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
@@ -318,6 +338,9 @@ export default function ResetPasswordScreen() {
                     {t('newPasswordLabel')}
                   </Text>
                   <View
+                    onLayout={(e) => {
+                      newPasswordYRef.current = e.nativeEvent.layout.y;
+                    }}
                     style={[
                       styles.inputBox,
                       {
@@ -338,6 +361,7 @@ export default function ResetPasswordScreen() {
                       placeholder={t('enterNewPasswordPlaceholder')}
                       placeholderTextColor={colors.textSubtle}
                       secureTextEntry={!showNewPassword}
+                      onFocus={() => scrollToField(newPasswordYRef.current)}
                       style={[styles.textInput, { color: colors.textDark }]}
                     />
                     <TouchableOpacity
@@ -363,6 +387,9 @@ export default function ResetPasswordScreen() {
                     {t('confirmNewPasswordLabel')}
                   </Text>
                   <View
+                    onLayout={(e) => {
+                      confirmPasswordYRef.current = e.nativeEvent.layout.y;
+                    }}
                     style={[
                       styles.inputBox,
                       {
@@ -383,6 +410,7 @@ export default function ResetPasswordScreen() {
                       placeholder={t('reenterNewPasswordPlaceholder')}
                       placeholderTextColor={colors.textSubtle}
                       secureTextEntry={!showConfirmPassword}
+                      onFocus={() => scrollToField(confirmPasswordYRef.current)}
                       style={[styles.textInput, { color: colors.textDark }]}
                     />
                     <TouchableOpacity
@@ -584,6 +612,7 @@ const styles = StyleSheet.create({
   textInput: {
     flex: 1,
     fontSize: 14,
+    paddingVertical: 0,
     color: '#0F172A',
   },
   ctaWrap: {

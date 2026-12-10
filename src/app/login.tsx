@@ -20,6 +20,7 @@ import { GoogleLogo } from '../components/GoogleLogo';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useGoogleAuth } from '../hooks/useGoogleAuth';
+import { useKeyboardHeight } from '../utils/keyboardDismiss';
 import {
   getStoredPendingShareId,
   getStoredRememberedEmail,
@@ -40,6 +41,7 @@ export default function LoginScreen() {
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const keyboardHeight = useKeyboardHeight();
 
   useEffect(() => {
     const incomingShareId = params.shareId?.trim();
@@ -139,7 +141,12 @@ export default function LoginScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[
+              styles.scrollContent,
+              Platform.OS === 'android' && keyboardHeight > 0
+                ? { paddingBottom: 24 + keyboardHeight }
+                : null,
+            ]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
