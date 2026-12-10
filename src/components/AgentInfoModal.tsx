@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Image,
   Linking,
@@ -16,9 +16,10 @@ import { TranslationStrings } from '../constants/i18n';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { NormalizedAgent } from '../services/aiMallApi';
-
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const AISA_LOGO = require('../../assets/aisa-logo.png');
+import {
+  getAgentAppLinks,
+  getFlagshipAgentLocalLogo,
+} from '../utils/marketplaceAgents';
 
 interface AgentInfoModalProps {
   agent: NormalizedAgent | null;
@@ -67,64 +68,6 @@ function getDisplayCategory(raw?: string): string {
   return API_CATEGORY_LABEL_MAP[normalized] || raw.trim().toUpperCase();
 }
 
-function buildLaunchUrl(raw?: string): string {
-  if (!raw) return '';
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed === '/') return '';
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return trimmed;
-  }
-  return `https://${trimmed}`;
-}
-
-function getAgentAppLinks(agent: NormalizedAgent) {
-  const name = (agent.agentName || '').toLowerCase();
-  const slug = (agent.slug || '').toLowerCase();
-  const url = (agent.url || agent.access?.redirectUrl || '').toLowerCase();
-
-  if (name.includes('legal') || slug.includes('legal') || url.includes('ailegal')) {
-    return {
-      playStore:
-        agent.playStoreUrl ||
-        agent.androidUrl ||
-        'https://play.google.com/store/apps/details?id=com.uwo.ailegal',
-      appStore:
-        agent.appStoreUrl ||
-        agent.iosUrl ||
-        'https://apps.apple.com/in/app/ai-legal/id6797449251',
-      web: buildLaunchUrl(agent.url || 'https://ailegal.aisa24.com'),
-    };
-  }
-
-  if (name.trim() === 'aisa' || name.includes('aisa™') || slug === 'aisa') {
-    return {
-      playStore:
-        agent.playStoreUrl ||
-        agent.androidUrl ||
-        'https://play.google.com/store/apps/details?id=com.uwo.aisa',
-      appStore:
-        agent.appStoreUrl ||
-        agent.iosUrl ||
-        'https://apps.apple.com/in/app/aisa/id6779135418',
-      web: buildLaunchUrl(agent.url || 'https://aisa24.com'),
-    };
-  }
-
-  if (name.includes('school') || slug.includes('school') || url.includes('aischool')) {
-    return {
-      playStore: agent.playStoreUrl || agent.androidUrl || '',
-      appStore: agent.appStoreUrl || agent.iosUrl || '',
-      web: buildLaunchUrl(agent.url || 'https://aischool.aisa24.com'),
-    };
-  }
-
-  return {
-    playStore: buildLaunchUrl(agent.playStoreUrl || agent.androidUrl),
-    appStore: buildLaunchUrl(agent.appStoreUrl || agent.iosUrl),
-    web: buildLaunchUrl(agent.access?.redirectUrl || agent.url),
-  };
-}
-
 function PlayStoreIcon({ size = 22 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -159,12 +102,15 @@ function CircularAvatar({
 }) {
   const [failed, setFailed] = useState(false);
   const innerSize = size * 0.72;
-  const normalizedName = name.toLowerCase();
 
-  if (
-    normalizedName.includes('aisa') ||
-    (uri && uri.toLowerCase().includes('aisalogo.svg'))
-  ) {
+  useEffect(() => {
+    setFailed(false);
+  }, [uri]);
+
+  const localLogo = getFlagshipAgentLocalLogo(name, uri);
+  const isDefaultAisaSvg = Boolean(uri && uri.toLowerCase().includes('aisalogo.svg'));
+
+  if (isDefaultAisaSvg && localLogo) {
     return (
       <View
         style={[
@@ -173,7 +119,7 @@ function CircularAvatar({
         ]}
       >
         <Image
-          source={AISA_LOGO}
+          source={localLogo}
           style={{ width: innerSize, height: innerSize }}
           resizeMode="contain"
         />
@@ -182,6 +128,22 @@ function CircularAvatar({
   }
 
   if (!uri || failed) {
+    if (localLogo) {
+      return (
+        <View
+          style={[
+            styles.avatarCircle,
+            { width: size, height: size, borderRadius: size / 2 },
+          ]}
+        >
+          <Image
+            source={localLogo}
+            style={{ width: innerSize, height: innerSize }}
+            resizeMode="contain"
+          />
+        </View>
+      );
+    }
     const initials =
       name
         .replace(/[^a-zA-Z0-9 ]/g, '')

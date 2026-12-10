@@ -19,6 +19,8 @@ export interface ApiAgent {
   appStoreUrl?: string;
   androidUrl?: string;
   iosUrl?: string;
+  apkUrl?: string;
+  downloadUrl?: string;
   status?: string;
   visibility?: string;
   pricing?: {

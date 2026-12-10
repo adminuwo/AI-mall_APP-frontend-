@@ -39,9 +39,12 @@ import {
   HorizontalSlideBar,
   useHorizontalSlideBar,
 } from '../components/HorizontalSlideBar';
-
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const AISA_LOGO = require('../../assets/aisa-logo.png');
+import {
+  AgentDownloadTarget,
+  getAgentDownloadTarget,
+  getFlagshipAgentLocalLogo,
+  sortAllCategoryAgents,
+} from '../utils/marketplaceAgents';
 
 const API_CATEGORY_MAP: Record<string, Exclude<MarketplaceCategory, 'ALL CATEGORY'>> = {
   business: 'BUSINESS OS',
@@ -71,19 +74,29 @@ function AgentAvatar({
 }) {
   const [failed, setFailed] = useState(false);
 
-  const normalizedName = name.toLowerCase();
-  if (
-    normalizedName.includes('aisa') ||
-    (uri && uri.toLowerCase().includes('aisalogo.svg'))
-  ) {
+  useEffect(() => {
+    setFailed(false);
+  }, [uri]);
+
+  const localLogo = getFlagshipAgentLocalLogo(name, uri);
+  const isDefaultAisaSvg = Boolean(uri && uri.toLowerCase().includes('aisalogo.svg'));
+
+  if (isDefaultAisaSvg && localLogo) {
     return (
       <View style={styles.logoBox}>
-        <Image source={AISA_LOGO} style={styles.logoImage} resizeMode="contain" />
+        <Image source={localLogo} style={styles.logoImage} resizeMode="contain" />
       </View>
     );
   }
 
   if (!uri || failed) {
+    if (localLogo) {
+      return (
+        <View style={styles.logoBox}>
+          <Image source={localLogo} style={styles.logoImage} resizeMode="contain" />
+        </View>
+      );
+    }
     const initials = name
       .replace(/[^a-zA-Z0-9 ]/g, '')
       .trim()
@@ -182,7 +195,7 @@ export default function MarketplaceScreen() {
         const data =
           mode === 'my'
             ? await getMyAgents()
-            : await getMarketplaceAgents(isRefresh);
+            : await getMarketplaceAgents(true);
         setAgents(data);
       } catch (err) {
         const message =
@@ -204,7 +217,7 @@ export default function MarketplaceScreen() {
   }, [fetchAgents, tabMode]);
 
   const filteredAgents = useMemo(() => {
-    return agents.filter((agent) => {
+    const matched = agents.filter((agent) => {
       const mappedCategory = mapCategoryLabel(agent.category);
       const matchesCategory =
         selectedCategory === 'ALL CATEGORY' ||
@@ -219,12 +232,32 @@ export default function MarketplaceScreen() {
 
       return matchesCategory && matchesSearch;
     });
+
+    if (selectedCategory === 'ALL CATEGORY') {
+      return sortAllCategoryAgents(matched);
+    }
+    return matched;
   }, [agents, searchQuery, selectedCategory]);
 
   const requireLoginPrompt = (actionLabel: string): boolean => {
     if (isAuthenticated) return true;
     setLoginPromptAction(actionLabel);
     return false;
+  };
+
+  const handleDownload = async (
+    agent: NormalizedAgent,
+    target: AgentDownloadTarget
+  ) => {
+    if (!requireLoginPrompt('open or install marketplace agents')) return;
+    try {
+      await Linking.openURL(target.url);
+    } catch {
+      Alert.alert(
+        t('actionNoticeTitle'),
+        `Unable to open install link for ${agent.agentName}.`
+      );
+    }
   };
 
   const handleDeploy = async (agent: NormalizedAgent) => {
@@ -436,6 +469,7 @@ export default function MarketplaceScreen() {
           }
           renderItem={({ item }) => {
             const categoryLabel = mapCategoryLabel(item.category);
+            const downloadTarget = getAgentDownloadTarget(item);
             return (
               <View
                 style={[
@@ -484,6 +518,22 @@ export default function MarketplaceScreen() {
                     <Ionicons name="eye-outline" size={16} color={colors.primaryText} />
                   </TouchableOpacity>
 
+                  {downloadTarget ? (
+                    <TouchableOpacity
+                      onPress={() => void handleDownload(item, downloadTarget)}
+                      style={[styles.eyeBtn, { backgroundColor: colors.pillBg }]}
+                      activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel={downloadTarget.accessibilityLabel}
+                    >
+                      <Ionicons
+                        name="download-outline"
+                        size={16}
+                        color={colors.primaryText}
+                      />
+                    </TouchableOpacity>
+                  ) : null}
+
                   <TouchableOpacity
                     onPress={() => handleDeploy(item)}
                     style={[styles.deployBtn, { backgroundColor: colors.primary }]}
@@ -492,7 +542,14 @@ export default function MarketplaceScreen() {
                     accessibilityLabel={`Use ${item.agentName}`}
                   >
                     <Ionicons name="play" size={11} color="#FFFFFF" />
-                    <Text style={styles.deployText}>{t('useBtn')}</Text>
+                    <Text
+                      style={styles.deployText}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.75}
+                    >
+                      {t('useBtn')}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -758,14 +815,14 @@ const styles = StyleSheet.create({
   cardActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     marginTop: 12,
     width: '100%',
   },
   eyeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 31,
+    height: 31,
+    borderRadius: 15.5,
     backgroundColor: '#F3EEFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -775,9 +832,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 4,
+    paddingHorizontal: 6,
     backgroundColor: '#7C3AED',
-    height: 32,
+    height: 31,
     borderRadius: 999,
   },
   deployText: {
