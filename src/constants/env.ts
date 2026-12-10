@@ -5,6 +5,12 @@ export type AppEnvironment = 'development' | 'preview' | 'production';
 export const AIMALL_API =
   'https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api';
 export const AIMALL_ASSET_BASE_URL = 'https://aimall24.com';
+const DEFAULT_GOOGLE_WEB_CLIENT_ID =
+  '743928421487-11ekdipsot3ai7elrfq6j90t2qiiu37f.apps.googleusercontent.com';
+const DEFAULT_GOOGLE_DEV_ANDROID_CLIENT_ID =
+  '743928421487-d89abeillet67mq7eop2si1kdubse56k.apps.googleusercontent.com';
+const DEFAULT_GOOGLE_PROD_ANDROID_CLIENT_ID =
+  '743928421487-drob9n4untcogtn5v1ukp6lk3k5rid29.apps.googleusercontent.com';
 
 const ENV_API_URLS: Record<AppEnvironment, string> = {
   development: AIMALL_API,
@@ -65,9 +71,24 @@ export const ASSET_BASE_URL = stripTrailingSlash(
 );
 
 export const GOOGLE_WEB_CLIENT_ID =
-  typeof process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID === 'string'
+  (typeof process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID === 'string'
     ? process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID.trim()
-    : '';
+    : '') ||
+  (typeof extra.googleClientId === 'string'
+    ? extra.googleClientId.trim()
+    : '') ||
+  DEFAULT_GOOGLE_WEB_CLIENT_ID;
+
+const GOOGLE_ANDROID_CLIENT_ID =
+  (typeof process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID === 'string'
+    ? process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID.trim()
+    : '') ||
+  (typeof extra.googleAndroidClientId === 'string'
+    ? extra.googleAndroidClientId.trim()
+    : '') ||
+  (currentEnv === 'production'
+    ? DEFAULT_GOOGLE_PROD_ANDROID_CLIENT_ID
+    : DEFAULT_GOOGLE_DEV_ANDROID_CLIENT_ID);
 
 export const RAZORPAY_KEY_ID =
   typeof process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID === 'string'
@@ -84,10 +105,7 @@ export const ENV: EnvConfig = {
   apiBaseUrl: API_BASE_URL,
   assetBaseUrl: ASSET_BASE_URL,
   googleClientId: GOOGLE_WEB_CLIENT_ID,
-  googleAndroidClientId:
-    typeof process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID === 'string'
-      ? process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID.trim()
-      : '',
+  googleAndroidClientId: GOOGLE_ANDROID_CLIENT_ID,
   googleIosClientId:
     typeof process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID === 'string'
       ? process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID.trim()

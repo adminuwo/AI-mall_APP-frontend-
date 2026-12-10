@@ -3,6 +3,13 @@ import baseConfig from './app.json';
 
 type AppEnv = 'development' | 'preview' | 'production';
 
+const DEFAULT_GOOGLE_WEB_CLIENT_ID =
+  '743928421487-11ekdipsot3ai7elrfq6j90t2qiiu37f.apps.googleusercontent.com';
+const DEFAULT_GOOGLE_DEV_ANDROID_CLIENT_ID =
+  '743928421487-d89abeillet67mq7eop2si1kdubse56k.apps.googleusercontent.com';
+const DEFAULT_GOOGLE_PROD_ANDROID_CLIENT_ID =
+  '743928421487-drob9n4untcogtn5v1ukp6lk3k5rid29.apps.googleusercontent.com';
+
 const ENV_SETTINGS: Record<
   AppEnv,
   {
@@ -57,8 +64,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const apiBaseUrl = process.env.API_BASE_URL || envCfg.defaultApiUrl;
   const baseBundleId = baseExpo.ios?.bundleIdentifier || 'com.aimall.app';
   const basePackage = baseExpo.android?.package || 'com.uwo.aisa';
+  const webClientId = (
+    process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_WEB_CLIENT_ID
+  ).trim();
+  const defaultAndroidClientId =
+    appEnv === 'production'
+      ? DEFAULT_GOOGLE_PROD_ANDROID_CLIENT_ID
+      : DEFAULT_GOOGLE_DEV_ANDROID_CLIENT_ID;
   const androidClientId = (
-    process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || ''
+    process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || defaultAndroidClientId
   ).trim();
   const iosClientId = (
     process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || ''
@@ -136,6 +150,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       appEnv,
       apiBaseUrl,
       assetBaseUrl: process.env.ASSET_BASE_URL || 'https://aimall24.com',
+      googleClientId: webClientId,
+      googleAndroidClientId: androidClientId,
       enableDebugLogs: envCfg.enableDebugLogs,
       buildNumber,
     },

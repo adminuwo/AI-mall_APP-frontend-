@@ -130,15 +130,20 @@ jobs:
           case "${{ needs.prepare.outputs.env_key }}" in
             development)
               API_URL="${DEV_API_BASE_URL:-https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api}"
+              DEFAULT_ANDROID_CLIENT_ID="743928421487-d89abeillet67mq7eop2si1kdubse56k.apps.googleusercontent.com"
               ;;
             preview)
               API_URL="${PREVIEW_API_BASE_URL:-https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api}"
+              DEFAULT_ANDROID_CLIENT_ID="743928421487-d89abeillet67mq7eop2si1kdubse56k.apps.googleusercontent.com"
               ;;
             production)
               API_URL="${PROD_API_BASE_URL:-https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api}"
+              DEFAULT_ANDROID_CLIENT_ID="743928421487-drob9n4untcogtn5v1ukp6lk3k5rid29.apps.googleusercontent.com"
               ;;
           esac
           echo "API_BASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "EXPO_PUBLIC_GOOGLE_CLIENT_ID=${EXPO_PUBLIC_GOOGLE_CLIENT_ID:-743928421487-11ekdipsot3ai7elrfq6j90t2qiiu37f.apps.googleusercontent.com}" >> "$GITHUB_ENV"
+          echo "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=${EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID:-$DEFAULT_ANDROID_CLIENT_ID}" >> "$GITHUB_ENV"
 
       - name: Generate Android native project (Expo Prebuild)
         run: npx expo prebuild --platform android --clean --no-install
@@ -237,15 +242,20 @@ jobs:
           case "${{ needs.prepare.outputs.env_key }}" in
             development)
               API_URL="${DEV_API_BASE_URL:-https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api}"
+              DEFAULT_ANDROID_CLIENT_ID="743928421487-d89abeillet67mq7eop2si1kdubse56k.apps.googleusercontent.com"
               ;;
             preview)
               API_URL="${PREVIEW_API_BASE_URL:-https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api}"
+              DEFAULT_ANDROID_CLIENT_ID="743928421487-d89abeillet67mq7eop2si1kdubse56k.apps.googleusercontent.com"
               ;;
             production)
               API_URL="${PROD_API_BASE_URL:-https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api}"
+              DEFAULT_ANDROID_CLIENT_ID="743928421487-drob9n4untcogtn5v1ukp6lk3k5rid29.apps.googleusercontent.com"
               ;;
           esac
           echo "API_BASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "EXPO_PUBLIC_GOOGLE_CLIENT_ID=${EXPO_PUBLIC_GOOGLE_CLIENT_ID:-743928421487-11ekdipsot3ai7elrfq6j90t2qiiu37f.apps.googleusercontent.com}" >> "$GITHUB_ENV"
+          echo "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=${EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID:-$DEFAULT_ANDROID_CLIENT_ID}" >> "$GITHUB_ENV"
 
       - name: Generate iOS native project (Expo Prebuild)
         run: npx expo prebuild --platform ios --clean --no-install

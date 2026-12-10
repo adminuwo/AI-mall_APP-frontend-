@@ -467,7 +467,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  useEffect(() => {
+  const configureNativeGoogle = () => {
     const nativeGoogle = getNativeGoogleSignin();
     if (nativeGoogle && ENV.googleClientId) {
       nativeGoogle.GoogleSignin.configure({
@@ -475,6 +475,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...(ENV.googleIosClientId ? { iosClientId: ENV.googleIosClientId } : {}),
       });
     }
+    return nativeGoogle;
+  };
+
+  useEffect(() => {
+    configureNativeGoogle();
   }, []);
 
   let webGoogleRequest: unknown = null;
@@ -596,7 +601,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const nativeGoogle = getNativeGoogleSignin();
+    const nativeGoogle = configureNativeGoogle();
     if (!nativeGoogle) {
       Alert.alert(
         'Rebuild Required',
@@ -615,15 +620,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const { idToken, user: gUser } = response.data;
+      const { idToken: signInIdToken, user: gUser } = response.data;
       let accessToken: string | undefined;
+      let tokenIdFromGetTokens: string | undefined;
       try {
         const tokens = await GoogleSignin.getTokens();
         accessToken = tokens.accessToken;
+        tokenIdFromGetTokens = tokens.idToken;
       } catch {
         // Optional access token
       }
 
+      const idToken = signInIdToken || tokenIdFromGetTokens;
       const token = idToken || accessToken;
       if (!token) {
         Alert.alert('Google Sign-In', 'No token returned by Google.');
@@ -654,6 +662,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           Alert.alert(
             'Google Play Services',
             'Google Play Services is not available or outdated on this device.'
+          );
+          return;
+        }
+        if (err.code === '10') {
+          Alert.alert(
+            'Google Sign-In Configuration Error (Code 10)',
+            'Google Cloud Console mein Android OAuth Client (package: com.uwo.aisa) aur APK signing SHA-1 fingerprint registered nahi hai.'
           );
           return;
         }
