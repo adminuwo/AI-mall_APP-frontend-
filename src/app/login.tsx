@@ -152,7 +152,7 @@ export default function LoginScreen() {
           >
             {/* Main Frosted Card */}
             <LinearGradient
-              colors={['#FCF2FC', '#F4EEFF', '#EEF2FF']}
+              colors={['#FFFFFF', '#F8FAFC', '#F1F5F9']}
               locations={[0, 0.5, 1]}
               style={styles.card}
             >

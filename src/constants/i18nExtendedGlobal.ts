@@ -4,6 +4,9 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
   Record<LanguageCode, Partial<TranslationStrings>>
 > = {
   ar: {
+    legalPrivacy5Title: "5. حذف الحساب",
+    legalPrivacy5Body:
+      "يمكنك حذف حساب AISA™ الخاص بك في أي وقت من الإعدادات ← حذف الحساب (Delete Account). للتأكيد يجب كتابة DELETE. عند ذلك:\n• تُحذف معلومات حسابك وملفك الشخصي نهائيًا.\n• تُحذف محادثاتك المحفوظة وسجل الدردشة نهائيًا.\n• يتم تسجيل خروجك من جميع الأجهزة ولا يمكن لتلك الجلسات الوصول إلى بياناتك.\n• يسري الحذف فورًا ولا يمكن التراجع عنه، ولا يمكننا استعادة حساب محذوف.\n• يُرسل بريد إلكتروني للتأكيد إلى عنوانك المسجّل.\nقد يتم الاحتفاظ بعدد محدود من السجلات عندما يقتضي القانون ذلك أو لأغراض الأمان ومنع الاحتيال.",
     okBtn: 'حسناً',
     updateBtn: 'تحديث',
     deleteForeverBtn: 'حذف نهائي',
@@ -121,6 +124,9 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
   },
 
   es: {
+    legalPrivacy5Title: "5. Eliminación de la cuenta",
+    legalPrivacy5Body:
+      "Puedes eliminar tu cuenta de AISA™ en cualquier momento desde Ajustes → Eliminar cuenta. Para confirmar, debes escribir DELETE. Al hacerlo:\n• Tu cuenta y la información de tu perfil se eliminan de forma permanente.\n• Tus chats guardados y tu historial de chat se eliminan de forma permanente.\n• Se cierra tu sesión en todos los dispositivos y esas sesiones ya no pueden acceder a tus datos.\n• La eliminación es inmediata y no se puede deshacer. No podemos restaurar una cuenta eliminada.\n• Se envía un correo de confirmación a tu dirección registrada.\nPuede conservarse un conjunto limitado de registros cuando la ley lo exija o por seguridad y prevención del fraude.",
     okBtn: 'Aceptar',
     updateBtn: 'Actualizar',
     deleteForeverBtn: 'Eliminar para siempre',
@@ -239,6 +245,9 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
   },
 
   fr: {
+    legalPrivacy5Title: "5. Suppression du compte",
+    legalPrivacy5Body:
+      "Vous pouvez supprimer votre compte AISA™ à tout moment depuis Paramètres → Supprimer le compte. Pour confirmer, vous devez saisir DELETE. Dans ce cas :\n• Votre compte et les informations de votre profil sont définitivement supprimés.\n• Vos discussions enregistrées et votre historique sont définitivement supprimés.\n• Vous êtes déconnecté de tous vos appareils et ces sessions ne peuvent plus accéder à vos données.\n• La suppression est immédiate et irréversible. Nous ne pouvons pas restaurer un compte supprimé.\n• Un e-mail de confirmation est envoyé à votre adresse enregistrée.\nUn nombre limité d'enregistrements peut être conservé lorsque la loi l'exige ou pour la sécurité et la prévention de la fraude.",
     okBtn: 'OK',
     updateBtn: 'Mettre à jour',
     deleteForeverBtn: 'Supprimer définitivement',
@@ -327,6 +336,9 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
   },
 
   de: {
+    legalPrivacy5Title: "5. Kontolöschung",
+    legalPrivacy5Body:
+      "Sie können Ihr AISA™-Konto jederzeit unter Einstellungen → Konto löschen entfernen. Zur Bestätigung müssen Sie DELETE eingeben. Dann gilt:\n• Ihr Konto und Ihre Profilinformationen werden dauerhaft entfernt.\n• Ihre gespeicherten Chats und der Chatverlauf werden dauerhaft gelöscht.\n• Sie werden auf allen Geräten abgemeldet, und diese Sitzungen können nicht mehr auf Ihre Daten zugreifen.\n• Die Löschung wird sofort wirksam und kann nicht rückgängig gemacht werden. Ein gelöschtes Konto können wir nicht wiederherstellen.\n• An Ihre registrierte E-Mail-Adresse wird eine Bestätigung gesendet.\nEine begrenzte Anzahl von Datensätzen kann aufbewahrt werden, soweit das Gesetz es verlangt oder zur Sicherheit und Betrugsprävention.",
     okBtn: 'OK',
     updateBtn: 'Aktualisieren',
     deleteForeverBtn: 'Dauerhaft löschen',
@@ -385,6 +397,9 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
   },
 
   ru: {
+    legalPrivacy5Title: "5. Удаление аккаунта",
+    legalPrivacy5Body:
+      "Вы можете удалить свой аккаунт AISA™ в любое время: Настройки → Удалить аккаунт. Для подтверждения нужно ввести DELETE. После этого:\n• Ваш аккаунт и данные профиля удаляются безвозвратно.\n• Ваши сохранённые чаты и история переписки удаляются безвозвратно.\n• Вы выходите из аккаунта на всех устройствах, и эти сеансы больше не имеют доступа к вашим данным.\n• Удаление вступает в силу сразу и необратимо. Мы не можем восстановить удалённый аккаунт.\n• На ваш зарегистрированный адрес отправляется письмо с подтверждением.\nОграниченный набор записей может храниться, если этого требует закон, а также для безопасности и предотвращения мошенничества.",
     okBtn: 'ОК',
     updateBtn: 'Обновить',
     deleteForeverBtn: 'Удалить навсегда',
@@ -442,6 +457,9 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
   },
 
   zh: {
+    legalPrivacy5Title: "5. 删除账户",
+    legalPrivacy5Body:
+      "您可以随时在“设置 → 删除账户”中删除您的 AISA™ 账户。确认时需输入 DELETE。确认后：\n• 您的账户和个人资料信息将被永久删除。\n• 您保存的聊天和聊天记录将被永久删除。\n• 您将在所有设备上退出登录，这些会话无法再访问您的数据。\n• 删除立即生效且无法撤销，我们无法恢复已删除的账户。\n• 确认邮件将发送至您注册的邮箱。\n在法律要求或出于安全和防欺诈目的时，可能会保留有限的记录。",
     okBtn: '确定',
     updateBtn: '更新',
     deleteForeverBtn: '永久删除',
@@ -499,6 +517,9 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
   },
 
   ja: {
+    legalPrivacy5Title: "5. アカウントの削除",
+    legalPrivacy5Body:
+      "設定 → アカウントを削除 から、いつでも AISA™ アカウントを削除できます。確認のため DELETE と入力する必要があります。削除すると:\n• アカウントとプロフィール情報は完全に削除されます。\n• 保存したチャットとチャット履歴は完全に削除されます。\n• すべてのデバイスでサインアウトされ、それらのセッションはデータにアクセスできなくなります。\n• 削除は即時に反映され、元に戻せません。削除したアカウントは復元できません。\n• 登録済みのメールアドレスに確認メールが送信されます。\n法令で必要な場合、またはセキュリティや不正防止のため、限られた記録が保持されることがあります。",
     okBtn: 'OK',
     updateBtn: '更新',
     deleteForeverBtn: '完全に削除',
@@ -556,6 +577,9 @@ export const EXTENDED_GLOBAL_TRANSLATIONS: Partial<
   },
 
   pt: {
+    legalPrivacy5Title: "5. Exclusão da conta",
+    legalPrivacy5Body:
+      "Você pode excluir sua conta AISA™ a qualquer momento em Configurações → Excluir conta. Para confirmar, é preciso digitar DELETE. Ao fazer isso:\n• Sua conta e as informações do perfil são removidas permanentemente.\n• Seus chats salvos e o histórico de conversas são excluídos permanentemente.\n• Você é desconectado de todos os dispositivos e essas sessões não podem mais acessar seus dados.\n• A exclusão é imediata e não pode ser desfeita. Não é possível restaurar uma conta excluída.\n• Um e-mail de confirmação é enviado ao seu endereço cadastrado.\nUm conjunto limitado de registros pode ser mantido quando exigido por lei ou para segurança e prevenção de fraudes.",
     okBtn: 'OK',
     updateBtn: 'Atualizar',
     deleteForeverBtn: 'Excluir permanentemente',

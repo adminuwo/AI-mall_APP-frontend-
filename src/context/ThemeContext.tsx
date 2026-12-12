@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { getStoredTheme, setStoredTheme } from '../services/secureStorage';
 import { useAuth } from './AuthContext';
 
-export type AppThemeName = 'Lavender' | 'Light' | 'Dark';
+export type AppThemeName = 'Light' | 'Dark';
 
 export interface ThemePalette {
   name: AppThemeName;
@@ -29,29 +29,6 @@ export interface ThemePalette {
 }
 
 const PALETTES: Record<AppThemeName, ThemePalette> = {
-  Lavender: {
-    name: 'Lavender',
-    isDark: false,
-    bgTop: '#F7F4FF',
-    bgMid: '#ECE5FF',
-    bgBottom: '#E3DAFF',
-    cardBg: 'rgba(255, 255, 255, 0.92)',
-    cardBorder: 'rgba(120, 105, 190, 0.16)',
-    surfaceBg: '#F8F7FF',
-    primary: '#4F46E5',
-    primaryText: '#4338CA',
-    pillBg: '#E6DFFF',
-    textDark: '#12111A',
-    textMuted: '#5C586B',
-    textSubtle: '#8D899E',
-    borderLight: 'rgba(120, 105, 190, 0.16)',
-    drawerColors: ['#E3F1FE', '#E6EEFE', '#E5F0FD'],
-    modalGradient: ['#FCF2FC', '#F4EEFF', '#EEF2FF'],
-    inputBg: '#FFFFFF',
-    suggestionBg: 'rgba(255, 255, 255, 0.72)',
-    suggestionBorder: '#DCD4FB',
-    backBtnBg: 'rgba(255, 255, 255, 0.78)',
-  },
   Light: {
     name: 'Light',
     isDark: false,
@@ -110,17 +87,20 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  const [themeName, setThemeState] = useState<AppThemeName>('Lavender');
+  const [themeName, setThemeState] = useState<AppThemeName>('Light');
 
   useEffect(() => {
     let mounted = true;
     (async () => {
       const savedLocal = await getStoredTheme();
-      if (
-        mounted &&
-        (savedLocal === 'Lavender' || savedLocal === 'Light' || savedLocal === 'Dark')
-      ) {
-        setThemeState(savedLocal);
+      if (!mounted) return;
+      if (savedLocal === 'Dark') {
+        setThemeState('Dark');
+      } else if (savedLocal === 'Light' || savedLocal === 'Lavender') {
+        setThemeState('Light');
+        if (savedLocal === 'Lavender') {
+          void setStoredTheme('Light');
+        }
       }
     })();
     return () => {
@@ -130,9 +110,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const saved = user?.personalizations?.theme;
-    if (saved === 'Lavender' || saved === 'Light' || saved === 'Dark') {
-      setThemeState(saved);
-      void setStoredTheme(saved);
+    if (saved === 'Dark') {
+      setThemeState('Dark');
+      void setStoredTheme('Dark');
+    } else if (saved === 'Light' || saved === 'Lavender') {
+      setThemeState('Light');
+      void setStoredTheme('Light');
     }
   }, [user?.personalizations?.theme]);
 
@@ -158,8 +141,8 @@ export function useTheme() {
   const ctx = useContext(ThemeContext);
   if (!ctx) {
     return {
-      themeName: 'Lavender' as AppThemeName,
-      colors: PALETTES.Lavender,
+      themeName: 'Light' as AppThemeName,
+      colors: PALETTES.Light,
       setThemeName: () => {},
     };
   }

@@ -85,6 +85,8 @@ export interface ExtendedTranslationStrings {
   legalPrivacy3Body: string;
   legalPrivacy4Title: string;
   legalPrivacy4Body: string;
+  legalPrivacy5Title: string;
+  legalPrivacy5Body: string;
   legalTermsMeta: string;
   legalTerms1Title: string;
   legalTerms1Body: string;
@@ -175,7 +177,6 @@ export interface ExtendedTranslationStrings {
   appThemeTitle: string;
   appThemeCurrentPrefix: string;
   appThemeChooseSuffix: string;
-  themeLavenderDefault: string;
   themeLight: string;
   themeDark: string;
 
@@ -338,7 +339,7 @@ export const EN_EXTENDED_STRINGS: ExtendedTranslationStrings = {
   helpMissingMsg: 'Please describe your question or issue before submitting.',
   helpSubmittedTitle: 'Ticket Submitted',
   helpSubmittedMsg:
-    'Thank you! Our AI-Mall™ support team has received your ticket and will respond shortly.',
+    'Thank you! Our AISA™ support team has received your ticket and will respond shortly.',
   helpSupportNotice: 'Support Notice',
 
   aboutTitle: 'About AISA™',
@@ -355,7 +356,7 @@ export const EN_EXTENDED_STRINGS: ExtendedTranslationStrings = {
   aboutCap3:
     '• UWO Ecosystem Routing: Seamless access across AI Mall™, AI Ads, UWO Connect, AIEducation™, and AI Legal™.',
   aboutCap4:
-    '• Security & Personalization: Encrypted token storage, active device visibility, and customizable Lavender, Light, and Dark themes.',
+    '• Security & Personalization: Encrypted token storage, active device visibility, and customizable Light and Dark themes.',
   aboutPlatformsTitle: 'Official Platforms',
   aboutAiMallWebsite: 'AI Mall Website:',
   aboutUwoWebsite: 'UWO Website:',
@@ -377,6 +378,9 @@ export const EN_EXTENDED_STRINGS: ExtendedTranslationStrings = {
   legalPrivacy4Title: '4. Your Privacy Controls',
   legalPrivacy4Body:
     'You can turn off Chat Conversation History anytime in Preferences, or permanently delete your account and saved history from Profile.',
+  legalPrivacy5Title: "5. Account Deletion",
+  legalPrivacy5Body:
+    "You can delete your AISA™ account at any time from Settings → Delete Account. To confirm, you must type DELETE. When you do:\n• Your account and profile information are permanently removed.\n• Your saved chats and chat history are permanently deleted.\n• You are signed out on every device, and those sessions can no longer access your data.\n• Deletion takes effect immediately and cannot be undone. We cannot restore a deleted account.\n• A confirmation email is sent to your registered email address.\nA limited set of records may be kept where the law requires, or for security and fraud prevention.",
   legalTermsMeta: 'Effective Date: October 2026 • Version: 2.4',
   legalTerms1Title: '1. Terms of Use',
   legalTerms1Body:
@@ -404,7 +408,7 @@ export const EN_EXTENDED_STRINGS: ExtendedTranslationStrings = {
     'Strictly necessary storage keeps you signed in safely, protects authentication tokens, tracks active device sessions, and enforces security protections. These cannot be disabled without breaking core functionality.',
   legalCookie3Title: '3. Non-Essential & Preference Storage',
   legalCookie3Body:
-    'Optional storage helps remember your selected appearance theme (Lavender, Light, or Dark), personalization settings, and diagnostic usage metrics to enhance AI responsiveness.',
+    'Optional storage helps remember your selected appearance theme (Light or Dark), personalization settings, and diagnostic usage metrics to enhance AI responsiveness.',
   legalCookie4Title: '4. Your Consent Controls',
   legalCookie4Body:
     'On your first visit, you can choose Accept All or Reject Non-Essential to control non-essential cookies and preference storage.',
@@ -478,7 +482,6 @@ export const EN_EXTENDED_STRINGS: ExtendedTranslationStrings = {
   appThemeTitle: 'App Theme',
   appThemeCurrentPrefix: 'Current theme:',
   appThemeChooseSuffix: 'Choose appearance:',
-  themeLavenderDefault: 'Lavender (Default)',
   themeLight: 'Light',
   themeDark: 'Dark',
 

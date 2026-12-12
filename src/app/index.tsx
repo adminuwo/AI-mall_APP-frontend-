@@ -36,6 +36,7 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { AppHeader } from '../components/AppHeader';
 import { AppTextInput as TextInput } from '../components/AppTextInput';
+import { ClarifyingQuestionsCard } from '../components/ClarifyingQuestionsCard';
 import { ensureDeviceFolderPermission } from '../components/DeviceFolderPermissionModal';
 import { GoogleVoiceWave } from '../components/GoogleVoiceWave';
 import { LoginRequiredModal } from '../components/LoginRequiredModal';
@@ -45,6 +46,10 @@ import { COLORS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
+import {
+  buildClarifyingSystemInstruction,
+  parseClarifyingMessage,
+} from '../utils/clarifyingQuestions';
 import {
   getSpeechNormalizedLevel,
   hasSpeechEnergy,
@@ -307,7 +312,7 @@ export default function ChatScreen() {
   const { width } = useWindowDimensions();
   const { user, isAuthenticated, isBootstrapping } = useAuth();
   const { colors } = useTheme();
-  const { language, voicePref, t } = useLanguage();
+  const { language, languageCode, voicePref, t } = useLanguage();
   const params = useLocalSearchParams<{
     initialPrompt?: string;
     sessionId?: string;
@@ -879,7 +884,11 @@ export default function ChatScreen() {
     stopTtsPlayback();
     const ttsSeq = ttsSessionSeqRef.current;
     try {
-      const cleanText = msg.text.replace(/[#*_`~>]/g, ' ').replace(/\s+/g, ' ').trim();
+      const parsedForSpeech = parseClarifyingMessage(msg.text, languageCode);
+      const cleanText = parsedForSpeech.spokenText
+        .replace(/[#*_`~>]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
       const speech = getSpeechModule();
       if (speech) {
         setSpeakingMessageId(msg.id);
@@ -975,7 +984,11 @@ export default function ChatScreen() {
   const handleCopyMessage = async (msg: ChatMessage) => {
     if (!msg.text) return;
     try {
-      await copyTextToClipboard(msg.text);
+      const textToCopy =
+        msg.role === 'assistant'
+          ? parseClarifyingMessage(msg.text, languageCode).copyText
+          : msg.text;
+      await copyTextToClipboard(textToCopy);
       setCopiedMessageId(msg.id);
       if (copyResetTimerRef.current) {
         clearTimeout(copyResetTimerRef.current);
@@ -1049,7 +1062,11 @@ export default function ChatScreen() {
   const handleShareMessage = async (msg: ChatMessage) => {
     if (!msg.text) return;
     try {
-      await Share.share({ message: msg.text });
+      const textToShare =
+        msg.role === 'assistant'
+          ? parseClarifyingMessage(msg.text, languageCode).copyText
+          : msg.text;
+      await Share.share({ message: textToShare });
     } catch {
       // Ignore canceled or unavailable share actions
     }
@@ -1141,6 +1158,7 @@ export default function ChatScreen() {
 
   const sendMessage = async (overrideText?: string) => {
     if (!requireLoginPrompt('chat with AISA™')) return;
+    stopTtsPlayback();
     if (isRecordingRef.current) {
       stopLiveVoiceCapture();
       if (usingAudioRecorderFallbackRef.current) {
@@ -1212,11 +1230,10 @@ export default function ChatScreen() {
         sessionId: activeSessionId,
         history,
         language: language.name,
-        ...(language.code !== 'en'
-          ? {
-              systemInstruction: `You are AISA™, a helpful AI assistant. Respond naturally in ${language.name} (${language.nativeLabel}) unless the user explicitly requests a different language.`,
-            }
-          : {}),
+        systemInstruction: buildClarifyingSystemInstruction(
+          language,
+          Boolean(currentAttachment)
+        ),
         ...(currentAttachment?.kind === 'image'
           ? {
               image: [
@@ -1831,13 +1848,17 @@ export default function ChatScreen() {
                   <TypingDotsBubble dotColor={colors.primaryText} />
                 ) : undefined
               }
-              renderItem={({ item }) => {
+              renderItem={({ item, index }) => {
                 const isUser = item.role === 'user';
                 const isCopied = copiedMessageId === item.id;
                 const isEditing = editingMessageId === item.id;
                 const isSpeaking = speakingMessageId === item.id;
                 const isSynthesizing = synthesizingMessageId === item.id;
                 const rating = feedbackMap[item.id];
+                const parsedAssistant = !isUser
+                  ? parseClarifyingMessage(item.text, languageCode)
+                  : null;
+                const isLatestAssistant = !isUser && index === messages.length - 1;
                 const bubble = (
                   <View
                     style={
@@ -1867,11 +1888,23 @@ export default function ChatScreen() {
                         {item.text}
                       </Text>
                     ) : (
-                      <MarkdownMessage
-                        text={item.text}
-                        colors={colors}
-                        formatMath={formatReadableMath}
-                      />
+                      <>
+                        <MarkdownMessage
+                          text={parsedAssistant?.cleanText ?? item.text}
+                          colors={colors}
+                          formatMath={formatReadableMath}
+                        />
+                        {parsedAssistant && parsedAssistant.questions.length > 0 ? (
+                          <ClarifyingQuestionsCard
+                            questions={parsedAssistant.questions}
+                            languageCode={languageCode}
+                            isActive={isLatestAssistant}
+                            disabled={sending}
+                            onSubmitAnswers={(reply) => void sendMessage(reply)}
+                            onSkip={(skipPrompt) => void sendMessage(skipPrompt)}
+                          />
+                        ) : null}
+                      </>
                     )}
                   </View>
                 );
@@ -2498,7 +2531,7 @@ export default function ChatScreen() {
                           </Text>
                         ) : (
                           <MarkdownMessage
-                            text={verMsg.text}
+                            text={parseClarifyingMessage(verMsg.text, languageCode).cleanText}
                             colors={colors}
                             formatMath={formatReadableMath}
                           />

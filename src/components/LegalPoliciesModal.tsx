@@ -183,6 +183,17 @@ export function LegalPoliciesModal({
                       {t('legalPrivacy4Body')}
                     </Text>
                   </View>
+
+                  <View style={[styles.divider, { backgroundColor: colors.borderLight }]} />
+
+                  <View style={styles.sectionBlock}>
+                    <Text style={[styles.sectionTitle, { color: colors.primaryText }]}>
+                      {t('legalPrivacy5Title')}
+                    </Text>
+                    <Text style={[styles.bodyText, { color: colors.textDark }]}>
+                      {t('legalPrivacy5Body')}
+                    </Text>
+                  </View>
                 </>
               ) : legalTab === 'terms' ? (
                 <>

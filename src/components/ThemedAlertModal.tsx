@@ -52,7 +52,7 @@ function isErrorTitle(title: string): boolean {
 
 /**
  * Global themed modal host that intercepts Alert.alert across the entire app
- * so every alert matches the AI Mall frosted-lavender & indigo theme.
+ * so every alert matches the AI Mall Light & Dark theme system.
  */
 export function ThemedAlertHost() {
   const { colors } = useTheme();

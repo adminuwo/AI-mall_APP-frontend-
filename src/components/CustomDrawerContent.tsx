@@ -70,7 +70,7 @@ const NAV_ITEMS: NavItemConfig[] = [
 ];
 
 /**
- * Custom sidebar drawer matching the AI MALL™ icy-blue/lavender design
+ * Custom sidebar drawer matching the AI MALL™ Light & Dark design
  * with top AISA / AI MALL™ switcher, CHAT & MARKETPLACE buttons,
  * and bottom NOTIFICATIONS, Profile, HELP & FAQ, and LOG OUT actions.
  */

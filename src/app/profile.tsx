@@ -91,7 +91,7 @@ function getDeviceIconName(
 }
 
 /**
- * Profile & Account Security screen styled in AI Mall's frosted-lavender & indigo theme.
+ * Profile & Account Security screen styled in AI Mall's Light & Dark theme system.
  */
 export default function ProfileScreen() {
   const { user, isAuthenticated, updateLocalUser, logout } = useAuth();
@@ -216,8 +216,10 @@ export default function ProfileScreen() {
           setSaveHistory(profile.personalizations.saveHistory);
         }
         const savedTheme = profile.personalizations?.theme;
-        if (savedTheme === 'Lavender' || savedTheme === 'Light' || savedTheme === 'Dark') {
-          setThemeName(savedTheme);
+        if (savedTheme === 'Dark') {
+          setThemeName('Dark');
+        } else if (savedTheme === 'Light' || savedTheme === 'Lavender') {
+          setThemeName('Light');
         }
       } catch {
         // Keep local auth state if profile fetch fails
@@ -468,10 +470,9 @@ export default function ProfileScreen() {
 
     Alert.alert(
       t('appThemeTitle'),
-      `${t('appThemeCurrentPrefix')} ${themeName}. ${t('appThemeChooseSuffix')}`,
+      `${t('appThemeCurrentPrefix')} ${themeName === 'Dark' ? t('themeDark') : t('themeLight')}. ${t('appThemeChooseSuffix')}`,
       [
         { text: t('cancel'), style: 'cancel' },
-        { text: t('themeLavenderDefault'), onPress: () => void applyTheme('Lavender') },
         { text: t('themeLight'), onPress: () => void applyTheme('Light') },
         { text: t('themeDark'), onPress: () => void applyTheme('Dark') },
       ]
@@ -978,7 +979,7 @@ export default function ProfileScreen() {
               </View>
               <View style={styles.prefRight}>
                 <Text style={[styles.prefValue, { color: colors.primaryText }]}>
-                  {themeName}
+                  {themeName === 'Dark' ? t('themeDark') : t('themeLight')}
                 </Text>
                 <Ionicons name="chevron-forward" size={16} color={colors.textSubtle} />
               </View>
